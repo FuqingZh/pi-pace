@@ -1,34 +1,67 @@
-# Fast：请求、回执与实际加速
+# What a Fast request tells you
 
-2026-12-27 · Pi SDK 1.11.0 / 1.12.0，重点是 `openai/gpt-6.3-astra`。这里记录兼容性判断，不承诺账户资格、速度或计费。当前请求策略见 [processing.ts](../src/processing.ts)。
+On ChatGPT OAuth, `Injected: priority` and `Reported service tier: default` can both be correct. The first describes a request change. The second is what the provider returned. Neither tells you how much quota the request consumed.
 
-## 如何读一次请求
+The [tier decision](adr/2026-12-27-request-processing-tiers-conservatively.md) explains the safeguards. Check [model eligibility](../src/models.ts) and the [request policy](../src/processing.ts) for the current implementation. A later extension may change a payload after pi-speed has recorded its injection.
 
-`Speed` 和闪电表示当前选择，切档只影响后续请求。`Injected` 是扩展当时写入请求链的参数，后续扩展仍能修改它。`Reported service tier` 只读 Responses 终态事件的原始 `response.service_tier`，不拿请求值、SDK 预估成本或速度补齐。字段缺失时显示 `unknown`。
+## Which report is authoritative?
 
-GPT-6.3 Astra 通过 ChatGPT 登录时，可以同时看到 `Injected: priority` 和 `Reported service tier: default`。没有同条件对照，不能据此判定降级、加速或额度倍率。`/speed` 为这组 OAuth 读数加注 `Fast unverified`，保留原值；不让闪电变红或变绿。
-
-| 路径 | 选择 Fast 时的请求 | 回执怎么读 |
+| Route | Fast request | What can be inferred |
 | --- | --- | --- |
-| `openai`，API Key | `service_tier: fast` | 按公开 API 文档，`default` 报告标准处理，`priority` 和 `fast` 均按原值展示。不要硬编码所有模型只能返回 `priority`。 |
-| `openai`，Sign in with ChatGPT | `service_tier: priority` | 保留 `api.openai.com/v1/responses`。订阅模式下 `default` 不足以判定 Fast 是否生效。 |
-| `openai-codex`，旧 OAuth | `service_tier: priority` | 同样保守解读。官方 Codex Backend 的路由提示头不是第三方登录的必要条件，不自行添加。 |
-| `anthropic`，Messages | `speed: fast` | 官方另有 `usage.speed`。本版未验证不同流式事件的字段位置，不把它和 OpenAI 的 `service_tier` 混用。 |
+| OpenAI Responses, API key | `service_tier: fast` | The [public API guide](https://developers.openai.com/api/docs/guides/fast-mode) describes standard processing as `default` and accepts `fast` and `priority` on supported models. Preserve the actual spelling returned rather than assuming a single value across model generations. |
+| OpenAI Responses, ChatGPT OAuth | `service_tier: priority` | [Third-party login](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) uses the public Responses endpoint. It does not establish that subscription reports have the same meaning as API-key reports. |
+| Legacy OpenAI Codex, OAuth | `service_tier: priority` | An [OpenAI maintainer](https://github.com/openai/codex/issues/14204#issuecomment-4033184620) explained that a final `default` does not mean Codex ignored Fast. This statement concerns the Codex backend, not a guarantee for third-party login. |
+| Anthropic Messages | `speed: fast` with the Fast beta | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/fast-mode) specifies a separate `usage.speed` field. pi-speed does not yet interpret it in streams. |
 
-`standard` 是停止注入，不是强制供应商按标准档执行。即使官方客户端在某些订阅上开放 Ultrafast，扩展仍只对允许列表中的直连 API Key 开放；不会在被拒后自动重试另一付费档。
+For Responses, inspect the raw terminal event. If the field is absent the extension reports `unknown`. Pi 1.12.0's [Codex cost handling](https://github.com/earendil-works/pi/blob/v1.12.0/packages/ai/src/api/openai-codex-responses.ts#L663-L671) and [shared response parser](https://github.com/earendil-works/pi/blob/v1.12.0/packages/ai/src/api/openai-responses-shared.ts#L694-L699) can use request-side information. SDK estimates cannot replace a provider report or the [applicable subscription terms](https://learn.chatgpt.com/docs/pricing#speed-multipliers).
 
-## 证据及边界
+Codex [maps Fast to priority](https://github.com/openai/codex/blob/b78f3a1653d39a37b975a8a8c1a0b9e7a6ff1b4e/codex-rs/protocol/src/config_types.rs#L541-L565). Its [model catalog](https://github.com/openai/codex/blob/b78f3a1653d39a37b975a8a8c1a0b9e7a6ff1b4e/codex-rs/models-manager/models.json) describes capabilities, not a speed guarantee. The [routing hint](https://github.com/openai/codex/pull/37345) is backend-specific; pi-speed does not change endpoints or add that header.
 
-- [公开 API Fast 指南](https://developers.openai.com/api/docs/guides/fast-mode) 说明 `fast` 与 `priority` 对受支持的模型等效、标准处理回报 `default`，并特别说明旧模型的返回拼写。[第三方 ChatGPT 登录文档](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) 要求走公开 Responses 端点，不改走 Codex Backend；它没有承诺订阅回执与 API Key 的档位语义相同。
-- [Codex 的 Fast 映射](https://github.com/openai/codex/blob/b78f3a1653d39a37b975a8a8c1a0b9e7a6ff1b4e/codex-rs/protocol/src/config_types.rs#L541-L565) 和 [GPT-6.3 Astra 模型目录](https://github.com/openai/codex/blob/b78f3a1653d39a37b975a8a8c1a0b9e7a6ff1b4e/codex-rs/models-manager/models.json) 使用 `priority`。[路由提示头](https://github.com/openai/codex/pull/37345) 有明确的后端限制。模型目录能说明能力，不能证明某次请求获得加速。
-- [OpenAI 开发者回复](https://github.com/openai/codex/issues/14204#issuecomment-4033184620) 明确指出，ChatGPT 认证的 Codex 由服务端路由，最终 `default` 不代表 Fast 被忽略。该回复针对 Codex，不是对 Pi 新登录接口的保证。
-- 更接近 Pi 的证据：[Pi 0.99.2 同路径报告](https://github.com/nijaru/pi-fast-mode/issues/1) 称 `priority` 可用、`fast` 被拒，多个较早 GPT-6 模型提速但仍返回 `default`；[独立双端点测试](https://github.com/RunMintOn/pi-gpt-fast-mode) 只确认参数接受与回执。均非 GPT-6.3 Astra 的受控实验。
-- [OAuth 交错对照](https://github.com/james-6-23/codex2api/issues/494) 中 8 次都报 `default`，GPT-5.6 Sol 的生成吞吐中位数为 60.79 和 95.87 t/s；[另一账户](https://github.com/openai/codex/issues/65696) 则报告几乎没有差异。[Jcode 作者的 Ultrafast 实验](https://github.com/openai/codex/issues/54952) 也观察到回执与吞吐分离。这些是社区自报，不可推算其他账户的倍率。
-- Pi 1.12.0 [旧 Codex 适配器](https://github.com/earendil-works/pi/blob/v1.12.0/packages/ai/src/api/openai-codex-responses.ts#L663-L671) 在费用计算时可能用请求档位替代 `default`；[共享逻辑](https://github.com/earendil-works/pi/blob/v1.12.0/packages/ai/src/api/openai-responses-shared.ts#L694-L699) 也可能在缺少回执时回退。两者都不是账单。[订阅费率](https://learn.chatgpt.com/docs/pricing#speed-multipliers) 与速度倍率应分开核对。
-- [Anthropic Fast 文档](https://platform.claude.com/docs/en/build-with-claude/fast-mode) 区分请求 `speed` 与响应 `usage.speed`。增加支持前应先用真实 SDK 和合成帧验证成功、回退、字段缺失与中止，不从请求反推。
+## Live comparison: GPT-6.3 Astra
 
-## 何时重新判断
+On 2026-12-27, all eight requests returned HTTP 200 and `service_tier: default`. **Fast finished the same text sooner in all four pairs.** The median paired generation speed ratio was **1.43×**. The median paired reduction in total duration was **20.8%**. First text arrived sooner in only two pairs.
 
-升级 Pi 适配器、切换登录路径或供应商新增明确的执行档位字段时，先复核原始事件和 [离线 SDK 测试](../tests/extension.test.ts)。只有获得可验证的逐请求信号，才考虑为底栏增加兑现状态。
+This was one account, one short copying task and one time period. It tested neither tool use nor sustained reasoning. It does not establish a routing decision for any individual response, a price multiplier or a typical speedup on other workloads.
 
-若要验证个人体验，需另行同意使用账户额度。固定身份、模型、推理强度、提示与输出长度，使用独立等长上下文，禁用工具，交替运行 Standard / Fast / Fast / Standard 并重复。分开记录首段延迟、完整响应耗时、输出和推理量、缓存、重试及回执；比较配对结果与中位数。`Ø` 可比较端到端吞吐，不能用全部输出除以首段之后的时长来声称是纯正文速度。即使稳定提速也不能用来认定计费档位。
+### Inputs and checks
+
+- Linux, Node 26.15.1, pi-speed 0.1.0, Pi SDK 1.12.0, `openai/gpt-6.3-astra`, ChatGPT OAuth, High effort, streamed Responses at `https://api.openai.com/v1/responses`.
+- Use Pi's `ModelRuntime.streamSimple()` with the extension's actual `/speed` command and request hook. Give each call only the fixed messages below, no history or tools. Disable prompt cache retention and retries. Space requests by one second. Run Standard, Fast, Fast, Standard twice. This is a fixed crossover order, not a randomized trial.
+- Verify the serialized HTTP body before sending: Standard omits `service_tier`; Fast sends `priority`. Check the terminal event independently. All eight succeeded on the first attempt. No request bodies, account identifiers, response IDs or headers are included here.
+- Every response matched the expected sequence after trimming: 639 characters across 319 text deltas, first delta three characters. Each reported 356 input, 0 cached, 323 output and 0 reasoning tokens despite High effort.
+
+The system message was `Return exactly the text requested.` The user message was the following instruction, one newline, then the decimal integers 101 through 260 inclusive joined by single ASCII spaces:
+
+```text
+Copy the following line exactly, without quotes, Markdown, explanations or additional lines. Do not calculate anything.
+```
+
+### Measurements
+
+First and last are client timestamps in milliseconds relative to starting the HTTP fetch. The text span is last minus first. SDK duration starts earlier and includes completion work. The last column uses the same formula as the final meter: `323000 / SDK ms`. It is not a text-only decode rate.
+
+| Run | Mode | First ms | Last ms | Text span ms | SDK ms | Ø t/s |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | Standard | 2315 | 8436 | 6121 | 8544 | 37.8 |
+| 2 | Fast | 2691 | 6934 | 4243 | 7011 | 46.1 |
+| 3 | Fast | 2386 | 6645 | 4259 | 6719 | 48.1 |
+| 4 | Standard | 2967 | 9073 | 6106 | 9148 | 35.3 |
+| 5 | Standard | 2261 | 8372 | 6111 | 8430 | 38.3 |
+| 6 | Fast | 2163 | 6452 | 4289 | 6519 | 49.5 |
+| 7 | Fast | 2308 | 6636 | 4328 | 6680 | 48.4 |
+| 8 | Standard | 2068 | 8166 | 6098 | 8236 | 39.2 |
+
+| Median by mode | Standard | Fast |
+| --- | ---: | ---: |
+| First text | 2,288 ms | 2,347 ms |
+| Text span | 6,108.5 ms | 4,274 ms |
+| SDK duration | 8,487 ms | 6,699.5 ms |
+| Overall throughput | 38.1 t/s | 48.2 t/s |
+
+Pair consecutive rows (1–2, 3–4, 5–6, 7–8), always comparing Standard to Fast. With identical text and first chunks, the ratio of text spans measures relative speed without treating deltas as tokens. The four ratios `Standard span / Fast span` were 1.443, 1.434, 1.425, 1.409. For duration savings, take the median of `1 − Fast SDK ms / Standard SDK ms` across pairs, not the ratio of group medians.
+
+### When to repeat
+
+[Other Pi users](https://github.com/nijaru/pi-fast-mode/issues/1) have reported similar parameter behavior. [A separate OAuth comparison](https://github.com/james-6-23/codex2api/issues/494) observed higher throughput, while [another account](https://github.com/openai/codex/issues/65696) saw little improvement. These reports are not part of the sample above.
+
+After an auth, model or adapter change, first run the [offline tests](../tests/extension.test.ts) and inspect the raw report. Repeat the live comparison only with permission to spend quota. Check for failed requests, retries, cache hits, unequal output and nonzero reasoning before comparing spans. If a provider adds a reliable execution signal, verify success, fallback and missing fields on that exact route before changing the UI.

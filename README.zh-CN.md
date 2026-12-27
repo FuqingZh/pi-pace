@@ -50,13 +50,15 @@ pi install git:github.com/FuqingZh/pi-speed@v0.1.0
 
 直连 OpenAI Responses 时，API Key 请求 `fast`，ChatGPT OAuth 请求 `priority`。旧版 `openai-codex` 只接受 OAuth。直连 Anthropic Messages 请求 `speed: fast`。实际可用性仍取决于账户。代理端点、模型不符、已有 `service_tier` 或 `speed`、实验性 persistent reasoning 等情况不改写请求。
 
+在同一账户上用 ChatGPT OAuth 和 GPT-6.3 Astra 做了[八次交替测试](https://github.com/FuqingZh/pi-speed/blob/main/docs/fast-mode.md#live-comparison-gpt-63-astra)。按四组配对的中位数，Fast 生成相同正文的速度为 Standard 的 **1.43 倍**，完整响应耗时缩短 **20.8%**。八次回执均为 `default`。这是一次没有推理 token 的短文本复述测试，不能据此推断其他任务的提速或计费倍率。
+
 ## 如何读底栏
 
 | 示例 | 含义 |
 | --- | --- |
 | `··· t/s` | 待机时静止；等待有效样本时每 300 ms 轮换一个高亮点。 |
 | `⚡~ 72.5 t/s` | 依据当前正文或工具参数估算。 |
-| `⚡ 72.5 t/s` | 用可匹配且足够新的 Google GenerateContent 候选 token 计数差分计算。 |
+| `72.5 t/s` | 用可匹配且足够新的 Google GenerateContent 候选 token 计数差分计算。 |
 | `⚡Ø 66.1 t/s` | 最近一次模型响应的平均速率，不是整个 Agent 任务的平均值。 |
 
 数字仅为示例。一个闪电表示选择 Fast，两个表示 Ultrafast。**闪电不代表服务端已兑现加速。** `Injected` 是本扩展写入请求链的值，`Reported service tier` 是 OpenAI 终态事件的原始字段，缺失时为 `unknown`。暂未解析 Anthropic 的 `usage.speed`。ChatGPT OAuth 下请求 `priority` 却收到 `default (OAuth: Fast unverified)`，既不能证明降级，也不能证明加速。档位和速率都不能代替账单。
@@ -87,4 +89,6 @@ npm test
 node benchmarks/usage.ts
 ```
 
-SDK 测试使用临时 Agent 目录、虚拟凭据和模拟响应。[工程文档](https://github.com/FuqingZh/pi-speed/tree/main/docs) 包含档位回执、估算精度、性能基准和验证范围。发布遵循 [SemVer](https://semver.org/lang/zh-CN/)，npm 版本与 Git 标签对应（`0.1.0` → `v0.1.0`）。
+SDK 测试使用临时 Agent 目录、虚拟凭据和模拟响应。发布遵循 [SemVer](https://semver.org/lang/zh-CN/)，npm 版本与 Git 标签对应（`0.1.0` → `v0.1.0`）。
+
+工程文档（英文）：[档位回执与实测](https://github.com/FuqingZh/pi-speed/blob/main/docs/fast-mode.md) · [估算精度](https://github.com/FuqingZh/pi-speed/blob/main/docs/estimation.md) · [扩展开销](https://github.com/FuqingZh/pi-speed/blob/main/docs/benchmarks.md) · [设计决策](https://github.com/FuqingZh/pi-speed/tree/main/docs/adr)

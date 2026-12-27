@@ -50,13 +50,15 @@ To try the GitHub release without installing it, run `pi -e git:github.com/Fuqin
 
 Direct OpenAI Responses uses `fast` for API keys and `priority` for ChatGPT OAuth. Legacy `openai-codex` requires OAuth. Direct Anthropic Messages uses `speed: fast`. Account eligibility still applies. Proxy endpoints, model mismatches, existing `service_tier` or `speed` fields and experimental persistent reasoning are not overridden.
 
+In [eight matched requests](https://github.com/FuqingZh/pi-speed/blob/main/docs/fast-mode.md#live-comparison-gpt-63-astra) on one GPT-6.3 Astra account with ChatGPT OAuth, Fast generated identical text **1.43× as fast** and cut total duration by **20.8%** (paired medians). All eight responses reported `default`. This short copying task had no reasoning tokens and does not predict other workloads or billing.
+
 ## Reading the meter
 
 | Example | Meaning |
 | --- | --- |
 | `··· t/s` | Idle. While waiting for a sample, one dot lights up every 300 ms. |
 | `⚡~ 72.5 t/s` | Estimated from the current text or tool argument stream. |
-| `⚡ 72.5 t/s` | Measured from fresh, matched Google GenerateContent candidate counts. |
+| `72.5 t/s` | Measured from fresh, matched Google GenerateContent candidate counts. |
 | `⚡Ø 66.1 t/s` | Average for the last model response, not the whole agent run. |
 
 The numbers are examples. One bolt means Fast is selected; two mean Ultrafast. **A bolt is not confirmation.** `Injected` records what this extension added. `Reported service tier` is the terminal OpenAI response field, or `unknown` if absent. Anthropic's `usage.speed` is not interpreted yet. With ChatGPT OAuth, `priority` followed by `default (OAuth: Fast unverified)` proves neither a downgrade nor acceleration. Neither the tier label nor throughput is a bill.
@@ -87,4 +89,6 @@ npm test
 node benchmarks/usage.ts
 ```
 
-The SDK tests use temporary agent directories, fake credentials and simulated streams. The [engineering notes](https://github.com/FuqingZh/pi-speed/tree/main/docs) cover tier reporting, estimation accuracy, performance and test limits. Releases use [SemVer](https://semver.org/) with matching npm versions and Git tags (`0.1.0` → `v0.1.0`).
+The SDK tests use temporary agent directories, fake credentials and simulated streams. Releases use [SemVer](https://semver.org/) with matching npm versions and Git tags (`0.1.0` → `v0.1.0`).
+
+[Tier reports and live measurements](https://github.com/FuqingZh/pi-speed/blob/main/docs/fast-mode.md) · [Estimate accuracy](https://github.com/FuqingZh/pi-speed/blob/main/docs/estimation.md) · [Extension overhead](https://github.com/FuqingZh/pi-speed/blob/main/docs/benchmarks.md) · [Design decisions](https://github.com/FuqingZh/pi-speed/tree/main/docs/adr)
