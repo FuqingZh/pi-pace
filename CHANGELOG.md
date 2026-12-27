@@ -2,6 +2,11 @@
 
 This project follows [Semantic Versioning](https://semver.org/). Before 1.0, breaking changes bump the minor version.
 
+## Unreleased
+
+- Append `default` to a tier or display command to apply it now and save just that preference for new and reloaded sessions. Plain commands remain session-only.
+- Complete the optional suffix in Pi CLI and show saved defaults in `/speed` when they differ from the session.
+
 ## 0.1.0 - 2026-12-27
 
 - Show live token throughput for text and generated tool arguments, then the last response's average in Pi's native status bar.

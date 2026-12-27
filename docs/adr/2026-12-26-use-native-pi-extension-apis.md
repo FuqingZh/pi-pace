@@ -10,6 +10,8 @@ Ship a standalone TypeScript extension. Pi supplies the SDK and loads the source
 
 A mode belongs to a session, not a process or a project. Process-wide state could apply a paid setting to the wrong session. Persisting every command would also turn a one-off choice into a future default. A reload therefore reads the user's defaults again and discards the old meter and selection.
 
+An explicit `default` suffix saves only the named preference. A generic “save everything” action could turn a temporary paid tier into a default while the user only meant to hide the meter. A command also works without a desktop keyboard. CLI and Web sessions can share an agent directory, so each writer takes an exclusive staging file, reads the latest settings and atomically replaces the file before changing the session. A failed write must not leave a paid mode active by surprise.
+
 The only repeating timer highlights a dot while a visible meter waits for a sample. It must stop even when a turn ends without a final message. Identical status updates normally cost nothing, but an explicit `/speed show` resends the reading: a newly connected Web client may have missed the original notification.
 
 ## Why keep TypeScript source?

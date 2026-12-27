@@ -1,0 +1,171 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import test from "node:test";
+import { saveDefault } from "../src/settings.ts";
+import { sandbox } from "./sandbox.ts";
+import { openSession } from "./session.ts";
+
+test("Pi completes the full argument prefix without consuming Enter on exact matches", async t => {
+  const { session, close } = await openSession();
+  t.after(close);
+  const complete = session.extensionRunner.getCommand("speed")?.getArgumentCompletions;
+  assert.ok(complete);
+  const names = ["standard", "fast", "ultrafast", "show", "hide"];
+  assert.deepEqual((await complete(""))?.map(item => item.value), names);
+  assert.deepEqual(await complete("hi"), [{ value: "hide", label: "hide", description: "Hide throughput" }]);
+  for (const name of names) {
+    assert.equal(await complete(name), null);
+    assert.equal(await complete(name + " default"), null);
+    for (const prefix of [name + " ", name + " d", name + "  def"]) {
+      assert.deepEqual(await complete(prefix), [{ value: name + " default", label: "default",
+        description: "Save as default for new sessions" }]);
+    }
+  }
+  for (const invalid of ["unknown d", "fast x", "fast default d", "default", "constructor d"]) {
+    assert.equal(await complete(invalid), null);
+  }
+});
+
+test("saving a mode or visibility applies it now and persists only that field across reloads", async t => {
+  const { session, ui, close, errors } = await openSession({ oauth: true });
+  t.after(close);
+  const file = join(process.env.PI_CODING_AGENT_DIR!, "extensions", "speed.json");
+  const saved = () => JSON.parse(readFileSync(file, "utf8"));
+  const send = (args = "") => session.prompt(("/speed " + args).trim());
+  await send("hide");
+  await send("fast");
+  assert.equal(existsSync(file), false);
+  await send();
+  assert.match(ui.notice, /^Default: standard · display on$/m);
+  await send("fast default");
+  assert.match(ui.notice, /across projects.*quota/);
+  assert.deepEqual(saved(), { defaultMode: "fast" });
+  assert.equal(ui.status, "");
+  await session.reload();
+  assert.equal(ui.status, "⚡··· t/s");
+  await send();
+  assert.doesNotMatch(ui.notice, /Default:/);
+  await send("standard");
+  await send("hide default");
+  assert.equal(ui.status, "");
+  assert.deepEqual(saved(), { defaultMode: "fast", show: false });
+  await session.reload();
+  await send("show default");
+  assert.equal(ui.status, "⚡··· t/s");
+  assert.deepEqual(saved(), { defaultMode: "fast", show: true });
+  const model = "gpt-6.3-astra";
+  assert.deepEqual(await session.extensionRunner.emitBeforeProviderRequest({ model }), { model, service_tier: "priority" });
+  await send("STANDARD  DEFAULT");
+  assert.deepEqual(saved(), { defaultMode: "standard", show: true });
+  assert.deepEqual(await session.extensionRunner.emitBeforeProviderRequest({ model }), { model });
+  assert.deepEqual(errors, []);
+});
+
+test("Ultrafast requires an eligible route even when saving and survives an ineligible session", async t => {
+  const { session, ui, runtime, close, errors } = await openSession();
+  t.after(close);
+  const path = join(process.env.PI_CODING_AGENT_DIR!, "extensions", "speed.json");
+  const eligible = runtime.getModel("openai", "gpt-6.2-astra");
+  const other = session.model;
+  assert.ok(eligible && other);
+  await session.setModel(eligible);
+  await session.prompt("/speed ultrafast default");
+  assert.equal(ui.status, "⚡⚡··· t/s");
+  const model = eligible.id;
+  assert.deepEqual(await session.extensionRunner.emitBeforeProviderRequest({ model }), { model, service_tier: "ultrafast" });
+  await session.setModel(other);
+  await session.reload();
+  assert.equal(ui.status, "··· t/s");
+  await session.prompt("/speed");
+  assert.match(ui.notice, /^Default: ultrafast · display on$/m);
+  assert.equal(JSON.parse(readFileSync(path, "utf8")).defaultMode, "ultrafast");
+  await session.setModel(eligible);
+  await session.reload();
+  assert.equal(ui.status, "⚡⚡··· t/s");
+  assert.deepEqual(errors, []);
+});
+
+test("bad arguments, unsupported tiers and failed saves change neither defaults nor session", async t => {
+  const { session, ui, close, errors } = await openSession({ oauth: true });
+  t.after(close);
+  const file = join(process.env.PI_CODING_AGENT_DIR!, "extensions", "speed.json");
+  for (const args of ["default fast", "fast def", "fast default extra", "hide default default", "show now", "unknown default"]) {
+    await session.prompt("/speed " + args);
+    assert.match(ui.notice, /^\/speed .*\[default\]/);
+  }
+  await session.prompt("/speed ultrafast default");
+  assert.match(ui.notice, /mode unchanged/);
+  assert.equal(existsSync(file), false);
+  for (const invalid of ["{", "[]", "null", '{"defaultMode":"FAST"}', '{"show":0}']) {
+    writeFileSync(file, invalid);
+    for (const command of ["fast", "hide"]) {
+      await session.prompt(`/speed ${command} default`);
+      assert.match(ui.notice, /invalid speed.json/);
+      assert.equal(ui.status, "··· t/s");
+      assert.equal(readFileSync(file, "utf8"), invalid);
+      assert.equal(existsSync(file + ".tmp"), false);
+    }
+  }
+  writeFileSync(file, "{}");
+  writeFileSync(file + ".tmp", "another writer");
+  await session.prompt("/speed fast default");
+  assert.match(ui.notice, /busy/);
+  assert.equal(ui.status, "··· t/s");
+  assert.equal(readFileSync(file + ".tmp", "utf8"), "another writer");
+  assert.equal(readFileSync(file, "utf8"), "{}");
+  assert.deepEqual(errors, []);
+});
+
+test("saves merge the latest file without applying another session's choices", async t => {
+  const { session, ui, close } = await openSession();
+  t.after(close);
+  const dir = process.env.PI_CODING_AGENT_DIR!;
+  const file = join(dir, "extensions", "speed.json");
+  writeFileSync(file, '{"future":{"custom":42},"show":false}');
+  await session.prompt("/speed fast default");
+  assert.equal(ui.status, "⚡··· t/s");
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { future: { custom: 42 }, show: false, defaultMode: "fast" });
+  await session.prompt("/speed");
+  assert.match(ui.notice, /^Default: fast · display off$/m);
+  assert.equal(await saveDefault(dir, { defaultMode: "standard" }), undefined);
+  await session.prompt("/speed");
+  assert.match(ui.notice, /^Speed: fast · display on\nDefault: standard · display off/m);
+});
+
+test("two simultaneous writers serialize creation and leave no staging file", async t => {
+  const box = sandbox();
+  t.after(box.cleanup);
+  const dir = join(box.cwd, "new-agent");
+  assert.deepEqual(await Promise.all([saveDefault(dir, { show: false }), saveDefault(dir, { defaultMode: "fast" })]),
+    [undefined, undefined]);
+  const file = join(dir, "extensions", "speed.json");
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { defaultMode: "fast", show: false });
+  assert.deepEqual(readdirSync(join(dir, "extensions")), ["speed.json"]);
+  if (process.platform !== "win32") assert.equal(statSync(file).mode & 0o077, 0);
+});
+
+test("saving refuses a non-file destination without leaving a lock", async t => {
+  const box = sandbox();
+  t.after(box.cleanup);
+  const file = join(box.agentDir, "extensions", "speed.json");
+  mkdirSync(file);
+  assert.match(await saveDefault(box.agentDir, { show: false }) ?? "", /regular file/);
+  assert.equal(statSync(file).isDirectory(), true);
+  assert.equal(existsSync(file + ".tmp"), false);
+});
+
+test("saving does not replace a dotfiles symlink", async t => {
+  if (process.platform === "win32" || process.permission?.has("fs.write") === false) {
+    return t.skip("Creating a symlink fixture requires unrestricted filesystem permissions");
+  }
+  const box = sandbox();
+  t.after(box.cleanup);
+  const target = join(box.cwd, "shared.json");
+  const file = join(box.agentDir, "extensions", "speed.json");
+  writeFileSync(target, "{}");
+  symlinkSync(target, file);
+  assert.match(await saveDefault(box.agentDir, { show: false }) ?? "", /regular file/);
+  writeFileSync(target, '{"show":true}');
+  assert.equal(readFileSync(file, "utf8"), '{"show":true}');
+});

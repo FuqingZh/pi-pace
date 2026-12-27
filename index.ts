@@ -1,13 +1,31 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Meter } from "./src/metrics.ts";
 import { candidateSnapshot, type Snapshot } from "./src/usage.ts";
 import { isMode, type Mode } from "./src/models.ts";
 import { decide, record, reportedTier, rewrite, type Decision, type Tier } from "./src/processing.ts";
+import { loadDefaults, saveDefault } from "./src/settings.ts";
 
-const actions = ["standard", "fast", "ultrafast", "show", "hide"];
-const help = "/speed [standard|fast|ultrafast|show|hide]";
+const actions = {
+  standard: "Stop requesting acceleration",
+  fast: "Request Fast processing",
+  ultrafast: "Request Ultrafast with an eligible OpenAI API key",
+  show: "Show throughput",
+  hide: "Hide throughput",
+};
+const help = "/speed [standard|fast|ultrafast|show|hide] [default]";
+
+function completions(prefix: string) {
+  const [action = "", suffix, extra] = prefix.trimStart().toLowerCase().split(/\s+/);
+  // Pi replaces the entire argument prefix and consumes Enter for an open menu.
+  if (suffix !== undefined) {
+    if (extra !== undefined || !Object.hasOwn(actions, action) || suffix === "default" || !"default".startsWith(suffix)) return null;
+    return [{ value: action + " default", label: "default", description: "Save as default for new sessions" }];
+  }
+  if (Object.hasOwn(actions, action)) return null;
+  const items = Object.entries(actions).filter(([value]) => value.startsWith(action))
+    .map(([value, description]) => ({ value, label: value, description }));
+  return items.length ? items : null;
+}
 
 interface Sample {
   meter: Meter;
@@ -38,18 +56,6 @@ function matchesResponse(sample: Sample, id: unknown): boolean {
   if (sample.supersededId === id) return false;
   sample.responseId = id;
   return true;
-}
-
-function settings(): State {
-  const defaults: State = { mode: "standard", show: true };
-  try {
-    const raw: unknown = JSON.parse(readFileSync(join(getAgentDir(), "extensions", "speed.json"), "utf8"));
-    if (!record(raw)) return defaults;
-    if (raw.show !== undefined && typeof raw.show !== "boolean") return defaults;
-    return { mode: isMode(raw.defaultMode) ? raw.defaultMode : "standard", show: raw.show !== false };
-  } catch {
-    return defaults;
-  }
 }
 
 function eligibility(ctx: ExtensionContext, mode: Mode): Decision {
@@ -132,11 +138,16 @@ function render(ctx: ExtensionContext, state: State): void {
   ctx.ui.setStatus("pi-speed", label);
 }
 
+function selection({ mode, show }: State) {
+  return mode + " · display " + (show ? "on" : "off");
+}
+
 function details(ctx: ExtensionContext, state: State): string {
-  const lines = [
-    "Speed: " + state.mode + " · display " + (state.show ? "on" : "off"),
-    "Selected: " + (ctx.model ? ctx.model.provider + "/" + ctx.model.id : "none"),
-  ];
+  const lines = ["Speed: " + selection(state)];
+  const saved = loadDefaults(getAgentDir());
+  if (!saved) lines.push("Default: unavailable (check speed.json)");
+  else if (saved.mode !== state.mode || saved.show !== state.show) lines.push("Default: " + selection(saved));
+  lines.push("Selected: " + (ctx.model ? ctx.model.provider + "/" + ctx.model.id : "none"));
   const sample = state.sample;
   if (!sample) return [...lines, "No response measured yet."].join("\n");
   const m = sample.meter;
@@ -157,6 +168,50 @@ function details(ctx: ExtensionContext, state: State): string {
   ].join("\n");
 }
 
+function setDisplay(ctx: ExtensionContext, state: State, show: boolean, persist: boolean) {
+  state.show = show;
+  // A new Web client may have missed the initial status notification.
+  if (show) state.last = undefined;
+  else if (state.sample) {
+    state.sample.pending = undefined;
+    state.sample.meter.resetWindow();
+  }
+  render(ctx, state);
+  const label = persist ? "Default speed display: " : "Speed display ";
+  ctx.ui.notify(label + (show ? "on" : "off"), "info");
+}
+
+function parseAction(args: string) {
+  const [action, suffix, extra] = args.toLowerCase().split(/\s+/);
+  if (extra !== undefined || (suffix !== undefined && suffix !== "default")) return;
+  const persist = suffix === "default";
+  if (isMode(action)) return { persist, change: { defaultMode: action } };
+  if (action === "show" || action === "hide") return { persist, change: { show: action === "show" } };
+}
+
+async function runCommand(args: string, ctx: ExtensionContext, state: State) {
+  if (!args.trim()) return ctx.ui.notify(details(ctx, state), "info");
+  const parsed = parseAction(args.trim());
+  if (!parsed) return ctx.ui.notify(help, "warning");
+  const { change, persist } = parsed;
+  const mode = change.defaultMode;
+  if (mode && mode !== "standard") {
+    const decision = eligibility(ctx, mode);
+    if ("reason" in decision) return ctx.ui.notify(decision.reason + "; mode unchanged", "warning");
+  }
+  if (persist) {
+    const error = await saveDefault(getAgentDir(), change);
+    if (error) return ctx.ui.notify("No changes: " + error, "error");
+  }
+  if (change.show !== undefined) return setDisplay(ctx, state, change.show, persist);
+  state.mode = change.defaultMode;
+  render(ctx, state);
+  const label = persist ? "Default speed: " : "Speed: ";
+  if (mode === "standard") return ctx.ui.notify(label + "standard (no tier override)", "info");
+  const scope = persist ? " for eligible sessions across projects" : " requested";
+  ctx.ui.notify(label + mode + scope + ". May increase cost or quota usage.", "warning");
+}
+
 export default function speed(pi: ExtensionAPI): void {
   const sessions = new WeakMap<object, State>();
   function stateFor(ctx: ExtensionContext): State {
@@ -170,7 +225,7 @@ export default function speed(pi: ExtensionAPI): void {
 
   pi.on("session_start", (_, ctx) => {
     stopScan(sessions.get(ctx.sessionManager));
-    const state = settings();
+    const state: State = loadDefaults(getAgentDir()) ?? { mode: "standard", show: true };
     sessions.set(ctx.sessionManager, state);
     validate(ctx, state);
     render(ctx, state);
@@ -190,37 +245,9 @@ export default function speed(pi: ExtensionAPI): void {
   });
 
   pi.registerCommand("speed", {
-    description: "Show speed details, choose a processing tier or show/hide throughput",
-    getArgumentCompletions(prefix) {
-      // Pi consumes Enter to accept an open completion, even an exact match.
-      if (actions.includes(prefix)) return null;
-      return actions.filter(value => value.startsWith(prefix)).map(value => ({ value, label: value }));
-    },
-    async handler(args, ctx) {
-      const state = stateFor(ctx);
-      const action = args.trim().toLowerCase();
-      if (!action) return ctx.ui.notify(details(ctx, state), "info");
-      if (action === "show" || action === "hide") {
-        state.show = action === "show";
-        // A new Web client may have missed the initial status notification.
-        if (state.show) state.last = undefined;
-        if (!state.show && state.sample) {
-          state.sample.pending = undefined;
-          state.sample.meter.resetWindow();
-        }
-        render(ctx, state);
-        return ctx.ui.notify("Speed display " + (state.show ? "on" : "off"), "info");
-      }
-      if (!isMode(action)) return ctx.ui.notify(help, "warning");
-      if (action !== "standard") {
-        const decision = eligibility(ctx, action);
-        if ("reason" in decision) return ctx.ui.notify(decision.reason + "; mode unchanged", "warning");
-      }
-      state.mode = action;
-      render(ctx, state);
-      if (action === "standard") ctx.ui.notify("Speed: standard (no tier override)", "info");
-      else ctx.ui.notify("Speed: " + action + " requested. May increase cost or quota usage.", "warning");
-    },
+    description: "Processing tier and token throughput · append 'default' to save",
+    getArgumentCompletions: completions,
+    handler: (args, ctx) => runCommand(args, ctx, stateFor(ctx)),
   });
 
   pi.on("before_provider_request", ({ payload }, ctx) => {

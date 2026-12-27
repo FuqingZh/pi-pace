@@ -2,7 +2,7 @@
 
 [English](README.md)
 
-在 Pi 原生底栏查看模型生成**正文和工具参数**的速度，用 `/speed` 为当前会话选择处理档位。默认只测速，不请求加速。
+在 Pi 原生底栏查看模型生成**正文和工具参数**的速度，用 `/speed` 临时切换处理档位，也可以保存为默认值。初始设置只测速，不请求加速。
 
 ```text
 ··· t/s           Standard
@@ -15,24 +15,26 @@
 ## 安装
 
 ```sh
-pi install git:github.com/FuqingZh/pi-speed@v0.1.0
+pi install git:github.com/FuqingZh/pi-speed
 ```
 
-使用 npm 版前，请先确认 [npm 包页面](https://www.npmjs.com/package/pi-speed) 指向 `FuqingZh/pi-speed`，再执行 `pi install npm:pi-speed`。两种来源选一种即可。
+以上命令安装 GitHub 默认分支的代码。`v0.1.0` 仅支持手动编辑配置文件来保存默认值。使用 npm 版前，请先确认 [npm 包页面](https://www.npmjs.com/package/pi-speed) 指向 `FuqingZh/pi-speed`，再执行 `pi install npm:pi-speed`。两种来源选一种即可。
 
 已有 Pi 会话执行 `/reload`。Pi Web 使用相同的 Agent 目录时，新建会话即可加载，读数位于输入框下方。初始状态未出现时，执行 `/speed show`。
 
-临时试用 GitHub 版本：`pi -e git:github.com/FuqingZh/pi-speed@v0.1.0`。在本地仓库中可运行 `pi -e ./index.ts`。不要重复加载，也不要与占用 `/speed` 或同时改写档位的扩展混用。卸载时使用 `pi remove` 加安装时的来源。
+临时试用：`pi -e git:github.com/FuqingZh/pi-speed`。在本地仓库中可运行 `pi -e ./index.ts`。不要重复加载，也不要与占用 `/speed` 或同时改写档位的扩展混用。卸载时使用 `pi remove` 加安装时的来源。
 
 ## 命令
+
+不加 `default` 只影响当前会话。例如，`/speed fast` 临时开启 Fast，`/speed fast default` 则立即开启 Fast，**并将它保存为跨项目的默认档位**，仅对符合条件的模型生效。
 
 | 命令 | 作用 |
 | --- | --- |
 | `/speed` | 查看当前选择、最近请求、返回档位、首次增量与首次正文延迟、用量和速率。 |
-| `/speed fast` | 为符合条件的模型请求 Fast。 |
-| `/speed ultrafast` | 仅为支持的 OpenAI API Key 模型请求 Ultrafast。 |
-| `/speed standard` | 停止注入档位，保留其他来源的设置。 |
-| `/speed hide` · `/speed show` | 隐藏或恢复测速显示，不改变档位。 |
+| `/speed fast [default]` | 为符合条件的模型请求 Fast。 |
+| `/speed ultrafast [default]` | 仅为支持的 OpenAI API Key 模型请求 Ultrafast。 |
+| `/speed standard [default]` | 停止注入档位，保留其他来源的设置。 |
+| `/speed hide [default]` · `/speed show [default]` | 隐藏或恢复测速显示，不改变档位。 |
 
 **Fast 和 Ultrafast 可能增加费用或订阅额度消耗。** 切档从下一次请求生效，不改变推理强度。选择不支持的档位时保留原选择。如果当前加速档失去资格，扩展会重置到 Standard，不会改用另一付费档。
 
@@ -69,9 +71,22 @@ pi install git:github.com/FuqingZh/pi-speed@v0.1.0
 
 `Ø` 使用最终输出量（可能含推理和工具参数）除以完整响应时长，包含首段等待。缺少 SDK 时长时用本地计时。错误、中止、待处理、延后返回或缺少有效最终用量时恢复静态三点。
 
-## 可选配置
+## 保存默认值
 
-只有修改默认值时才需要创建 `~/.pi/agent/extensions/speed.json`。自定义目录使用 `$PI_CODING_AGENT_DIR/extensions/speed.json`。
+档位和显示偏好分别保存。例如：
+
+```text
+/speed hide
+/speed fast default
+```
+
+当前会话仍隐藏测速。以后新建的会话在模型符合条件时使用 Fast，显示偏好沿用原来的默认值。想默认隐藏测速，执行 `/speed hide default`；想取消默认加速，执行 `/speed standard default`。
+
+- Pi CLI 输入 `/speed fast d` 后按 Tab 可补全 `default`。Pi Web 可直接输入完整命令。
+- 共用同一 Agent 目录的会话在启动或 `/reload` 时读取默认值。其他已打开的会话不会自动切换。当前设置与已保存的设置不同时，`/speed` 会显示 `Default:` 一行。
+- 当前模型不支持的档位不能保存。如果启动时不满足已保存档位的条件，当前会话会使用 Standard，不会抹掉默认值。
+
+保存时会创建或更新 `~/.pi/agent/extensions/speed.json`，自定义目录为 `$PI_CODING_AGENT_DIR/extensions/speed.json`。也可以手动编辑。未设置的字段采用以下默认值：
 
 ```json
 {
@@ -80,7 +95,7 @@ pi install git:github.com/FuqingZh/pi-speed@v0.1.0
 }
 ```
 
-会话启动或重载时读取，命令不写回。将默认值改为付费档，会让符合条件的会话自动请求加速。
+保存失败时，当前设置保持不变。配置格式错误时请先修复再保存。如果 `speed.json` 是符号链接，请直接编辑目标文件，命令不会替换链接。
 
 ## 开发
 

@@ -2,7 +2,7 @@
 
 [简体中文](README.zh-CN.md)
 
-See how fast Pi generates text **and tool arguments** without replacing its footer. Use `/speed` to request faster processing for one session. By default, only the meter is on.
+See how fast Pi generates text **and tool arguments** without replacing its footer. Use `/speed` to switch processing tiers for one session or save a default. By default, only the meter is on.
 
 ```text
 ··· t/s           Standard
@@ -15,24 +15,26 @@ See how fast Pi generates text **and tool arguments** without replacing its foot
 ## Install
 
 ```sh
-pi install git:github.com/FuqingZh/pi-speed@v0.1.0
+pi install git:github.com/FuqingZh/pi-speed
 ```
 
-For the npm distribution, check that [the listing](https://www.npmjs.com/package/pi-speed) points to `FuqingZh/pi-speed` before using `pi install npm:pi-speed`. Use one source, not both.
+This installs the current GitHub branch. The `v0.1.0` release supports manual defaults only. For the npm distribution, check that [the listing](https://www.npmjs.com/package/pi-speed) points to `FuqingZh/pi-speed` before using `pi install npm:pi-speed`. Use one source, not both.
 
 Run `/reload` in an existing Pi session. In Pi Web, use the same agent directory and start a new session. The status appears below the composer. If the initial status is missing, run `/speed show`.
 
-To try the GitHub release without installing it, run `pi -e git:github.com/FuqingZh/pi-speed@v0.1.0`. For a local checkout use `pi -e ./index.ts`. Use only one copy, and disable other extensions that register `/speed` or modify the same tier. Remove with `pi remove` and the same source you installed.
+To try it without installing, run `pi -e git:github.com/FuqingZh/pi-speed`. For a local checkout use `pi -e ./index.ts`. Use only one copy, and disable other extensions that register `/speed` or modify the same tier. Remove with `pi remove` and the same source you installed.
 
 ## Commands
+
+A command changes only this session unless you append `default`. For example, `/speed fast` is temporary. `/speed fast default` turns on Fast now **and** saves it for eligible sessions across projects.
 
 | Command | Effect |
 | --- | --- |
 | `/speed` | Show the current selection, last request, reported tier, first delta and first text latency, usage and throughput. |
-| `/speed fast` | Request Fast on eligible models. |
-| `/speed ultrafast` | Request Ultrafast on eligible OpenAI API-key models only. |
-| `/speed standard` | Stop adding a tier. Leave other request settings intact. |
-| `/speed hide` · `/speed show` | Hide or restore the meter without changing the tier. |
+| `/speed fast [default]` | Request Fast on eligible models. |
+| `/speed ultrafast [default]` | Request Ultrafast on eligible OpenAI API-key models only. |
+| `/speed standard [default]` | Stop adding a tier. Leave other request settings intact. |
+| `/speed hide [default]` · `/speed show [default]` | Hide or restore the meter without changing the tier. |
 
 **Fast and Ultrafast can cost more or consume more subscription quota.** Changes apply to subsequent requests, not the one in flight. The extension never lowers reasoning effort. An unsupported selection leaves the previous mode in place. If that mode becomes ineligible, Pi Speed returns to Standard instead of choosing another paid tier.
 
@@ -69,9 +71,22 @@ Live estimates skip the first chunk of each content block, sample at intervals o
 
 `Ø` uses the final output count (which may include reasoning and tool arguments) divided by the whole response duration, including initial latency. Local elapsed time is used if Pi provides no duration. Errors, aborts, pending or deferred messages and missing final data return to static dots.
 
-## Optional defaults
+## Saved defaults
 
-Create `~/.pi/agent/extensions/speed.json` only to change the defaults. For a custom agent directory use `$PI_CODING_AGENT_DIR/extensions/speed.json`.
+The tier and the display are independent. For example:
+
+```text
+/speed hide
+/speed fast default
+```
+
+This session stays hidden. Future sessions start in Fast where eligible, with the previous display default. Use `/speed hide default` to save visibility separately, or `/speed standard default` to stop requesting acceleration by default.
+
+- Pi CLI: type `/speed fast d` and press Tab to complete `default`. In Pi Web you can type the full command.
+- Sessions sharing an agent directory read defaults on start or `/reload`. Other open sessions keep their settings. `/speed` shows a `Default:` line if the saved settings differ.
+- An unsupported tier cannot be saved. If a saved tier is unavailable on startup, that session uses Standard without erasing the default.
+
+Saving creates or updates `~/.pi/agent/extensions/speed.json` (or `$PI_CODING_AGENT_DIR/extensions/speed.json`). You can also edit it manually. Missing fields use these defaults:
 
 ```json
 {
@@ -80,7 +95,7 @@ Create `~/.pi/agent/extensions/speed.json` only to change the defaults. For a cu
 }
 ```
 
-Values are read on session start or reload. Commands do not write settings. A paid default opts eligible sessions in automatically.
+If saving fails, the current setting stays unchanged. Fix invalid JSON before retrying. If `speed.json` is a symlink, edit its target directly; the command will not replace the link.
 
 ## Development
 

@@ -192,10 +192,6 @@ test("ChatGPT OAuth asks for priority without claiming the provider granted it",
   });
   const { session, ui, errors, close } = await openSession({ oauth: true });
   t.after(close);
-  const cmd = session.extensionRunner.getCommand("speed");
-  assert.ok(cmd?.getArgumentCompletions);
-  assert.equal(await cmd.getArgumentCompletions("hide"), null);
-  assert.deepEqual(await cmd.getArgumentCompletions("hi"), [{ value: "hide", label: "hide" }]);
   await session.prompt("/speed fast");
   await session.prompt("mock OAuth request");
   await session.prompt("/speed");
