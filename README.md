@@ -1,12 +1,13 @@
 # pi-speed
 
-[简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+[简体中文](README.zh-CN.md)
 
 See how fast Pi generates text **and tool arguments** without replacing its footer. Use `/speed` to request faster processing for one session. By default, only the meter is on.
 
 ```text
 ··· t/s           Standard
-⚡··· t/s          Fast
+⚡··· t/s         Fast
+⚡⚡··· t/s       Ultrafast
 ⚡~ 72.5 t/s
 ⚡Ø 66.1 t/s
 ```
@@ -57,7 +58,8 @@ In [eight matched requests](https://github.com/FuqingZh/pi-speed/blob/main/docs/
 | Example | Meaning |
 | --- | --- |
 | `··· t/s` | Idle. While waiting for a sample, one dot lights up every 300 ms. |
-| `⚡~ 72.5 t/s` | Estimated from the current text or tool argument stream. |
+| `⚡~ 72.5 t/s` | Fast selected. Estimated from streamed text or tool arguments. |
+| `⚡⚡~ 72.5 t/s` | Ultrafast selected. The `~` still marks a live estimate. |
 | `72.5 t/s` | Measured from fresh, matched Google GenerateContent candidate counts. |
 | `⚡Ø 66.1 t/s` | Average for the last model response, not the whole agent run. |
 

@@ -1,12 +1,13 @@
 # pi-speed
 
-[English](README.md) · [更新日志](CHANGELOG.md) · [MIT 许可证](LICENSE)
+[English](README.md)
 
 在 Pi 原生底栏查看模型生成**正文和工具参数**的速度，用 `/speed` 为当前会话选择处理档位。默认只测速，不请求加速。
 
 ```text
 ··· t/s           Standard
-⚡··· t/s          Fast
+⚡··· t/s         Fast
+⚡⚡··· t/s       Ultrafast
 ⚡~ 72.5 t/s
 ⚡Ø 66.1 t/s
 ```
@@ -57,7 +58,8 @@ pi install git:github.com/FuqingZh/pi-speed@v0.1.0
 | 示例 | 含义 |
 | --- | --- |
 | `··· t/s` | 待机时静止；等待有效样本时每 300 ms 轮换一个高亮点。 |
-| `⚡~ 72.5 t/s` | 依据当前正文或工具参数估算。 |
+| `⚡~ 72.5 t/s` | 已选择 Fast，依据当前正文或工具参数估算。 |
+| `⚡⚡~ 72.5 t/s` | 已选择 Ultrafast，`~` 仍表示实时估算。 |
 | `72.5 t/s` | 用可匹配且足够新的 Google GenerateContent 候选 token 计数差分计算。 |
 | `⚡Ø 66.1 t/s` | 最近一次模型响应的平均速率，不是整个 Agent 任务的平均值。 |
 
