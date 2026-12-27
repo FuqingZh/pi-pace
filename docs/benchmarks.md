@@ -1,104 +1,94 @@
-# 性能基线与复测方法
+# What the extension costs
 
-## 0.1.0 发布检查（2026-12-27）
+These measurements cover Pi CLI startup, synthetic streams, process memory and reloads. They do not measure a model. For the separate, live Standard/Fast comparison see [Fast mode](fast-mode.md). For errors in the `~` reading see [estimation](estimation.md).
 
-Linux，Node 26.15.1。Pi CLI 1.11.0 和 1.12.0 均在隔离的 Agent 目录里从本地安装的 npm 包加载，RPC `get_commands` 各返回一个 `speed`。两版 SDK 均通过自动化测试与 OpenAI、Anthropic、Google 的合成事件回放。重试夹具覆盖了旧响应的结束事件先到、迟到增量和迟到档位；靠响应 ID 区分的测试不代表没有 ID 时也能归属。
+The reference environment was Linux x86-64, 2 vCPUs, about 3.8 GiB RAM, Node 26.15.1 and pi-speed 0.1.0 (2026-12-27). Each comparison is a local sample, not a performance guarantee. Run `npm ci --ignore-scripts` in a checkout before using the scripts below. They use disposable sessions, not the operator's model account. The development SDK is pinned to 1.11.0; results marked 1.12.0 used a separate checkout with that SDK.
 
-### Pi Web 0.26.0 / SDK 1.12.0
+## Starting Pi CLI
 
-用独立的 Pi Web 副本、临时 HOME、Chromium 和本机 SSE 服务回放 10 个正文块（约 200 ms 一块）。正式采样时用 Landlock 限制服务器 TCP 连接端口，仅允许测试端口。用虚拟凭据，不使用用户账户。结果只验证 UI，不代表供应商速度。
+```sh
+npm run bench:cli -- 7 --baseline
+npm run bench:cli -- 5
+```
 
-- 桌面 1280×800、触屏模拟 390×780 和 320×780：验证等待、实时估算、最终均值、隐藏和恢复。用 DOM 边界检查状态不越出视口、无水平溢出；流式期间输入的中英文草稿在结束时仍保留。
-- 窄屏用 Android 用户代理、两倍像素密度和触摸发送按钮，另测 Fast / Standard 切换，不发送付费请求。Pi Web 在此环境使用主题颜色区分等待点，文本内容仍是三个中点。
-- 新建会话的首次状态可能早于客户端订阅。显式 `/speed show` 现在会重新发送当前值。以上不是物理 Android 键盘、字体或不同浏览器的保证。
+Use `PI_BIN` to select the CLI executable if `pi` is not on PATH. [The CLI probe](../benchmarks/cli.ts) starts a fresh offline RPC process per observation. It checks command registration, reports the first pair separately, then alternates launch order. Each difference is time with pi-speed minus time without it, within a pair.
 
-### 多进程 PSS
+| Pi CLI 1.12.0 | Pairs | Median change in module-load interval | Median change to RPC `get_commands` |
+| --- | ---: | ---: | ---: |
+| Two TypeScript marker extensions already enabled | 7 | +6.76 ms | −33.9 ms |
+| No other extensions | 5 | Not instrumented | +178.5 ms |
 
-`node benchmarks/sessions.ts 3 30`：每组先加载 1 个再扩到 3 个独立 SDK 进程，组间串行。每进程另有一个空监听扩展，先预热 25 个响应。每次循环发送 50 个文本和 50 个工具参数增量及最终用量，校验各进程自己的状态，暂停 250 ms。每 120 次循环强制 GC 后读取各子进程 `smaps_rollup` 并求和，不含父进程。时间标签为累计暂停时间，不含处理耗时。
+The second comparison includes activating the first extension loader. In the first, two marker extensions bracket the additional load. Whole-process startup is noisy: the negative RPC difference does not establish a speedup. Neither result measures time until the terminal accepts input. That needs a [screen and input probe](https://github.com/1jehuang/jcode/blob/c2d2a8be4c161ed7fbd450a2faa14650d0debb1a/scripts/bench_startup_visible_ready.py#L199-L247).
 
-| SDK 1.11.0 | 单进程 KiB | 三进程起始 KiB | 30 s KiB | 60 s KiB |
+## Streaming and unchanged reloads
+
+```sh
+npm run bench -- --baseline --warm
+```
+
+[The SDK probe](../benchmarks/sdk.ts) runs each group in a new process with a no-op TypeScript listener. A separate process warms the Jiti file cache. After 10,000 warmup events it measures five batches of 50,000 `中ab.` text deltas, checks the final status against 250 output tokens over two seconds, then reloads unchanged source 100 times. The reload median excludes the first five. Heap values are bytes after explicit GC.
+
+| SDK 1.11.0 | Median µs/event | Median reload | Heap before → after | Status clears |
 | --- | ---: | ---: | ---: | ---: |
-| 空监听 | 129470 | 382109 | 270004 | 309497 |
-| 隐藏 | 169629 | 499040 | 277508 | 329711 |
-| 显示 | 173067 | 503430 | 291648 | 324319 |
+| Listener only | 6.20 | 1.26 ms | 40,162,000 → 40,988,768 | 0 |
+| Meter hidden | 7.14 | 5.89 ms | 40,385,568 → 41,355,640 | 100 |
+| Meter visible | 7.23 | 7.20 ms | 40,422,072 → 41,392,088 | 100 |
 
-末次采样显示组相对基准平均每进程多 4.82 MiB，起始差异更大。PSS 包括加载器、共享页和原生内存，受其他进程与换页影响。三个时间点波动很大，不足以判断长期趋势。这不是 Web 进程池或共享堆的每会话成本。
+The visible meter added about 1.02 µs per event, using unrounded medians. Its heap difference from the listener was 0.25 MiB before reloads and 0.38 MiB after. The UI is a status sink: these times exclude terminal painting, browser layout and steady animation. Omit `--warm` to include compilation; omit `--baseline` as well to compare against a host without the control extension.
 
-### 每轮改源码再重载
+## Reloading edited source
 
-`node --expose-gc benchmarks/reload.ts 100` 在临时副本内同时改动入口和导入的计量模块。每轮查询两个版本标记、命令唯一性和旧状态清理。各版本各跑一次，测量首尾均强制 GC。
+An immediate RSS reading after a burst of edits substantially overstated what stayed resident in this test. Even with explicit GC, RSS for 100 unique edits on SDK 1.12.0 was 295.81 MiB immediately afterward and 148.64 MiB with the **same session still open** 35 seconds later.
 
-| SDK | 版本与清理检查 | reload P50 / P95 | 存活堆增量 | RSS 增量 |
-| --- | --- | ---: | ---: | ---: |
-| 1.11.0 | 100/100 | 93.5 / 156.5 ms | 11.52 MiB | 201.05 MiB |
-| 1.12.0 | 100/100 | 80.5 / 131.2 ms | 9.45 MiB | 132.22 MiB |
+```sh
+node --expose-gc benchmarks/reload.ts 100 same
+node --expose-gc benchmarks/reload.ts 100 stub
+node --expose-gc benchmarks/reload.ts 100 alternate
+node --expose-gc benchmarks/reload.ts 100 unique 35
+node --expose-gc benchmarks/reload.ts 500 unique 35
+```
 
-频繁改动代码后重载有显著成本，不能把它解释成正常会话增长，也未定位为插件泄漏。对开发者而言，连续编辑重载后如内存紧张可新开进程。下文是不改源码的不同实验。
+[The reload probe](../benchmarks/reload.ts) edits a disposable copy. `same` rewrites identical content, `stub` changes a command-only extension, `alternate` switches between two versions, and `unique` creates a different version on every reload. Each iteration verifies one `/speed` command and its current entry marker. The full extension variants also check an imported module's marker and one status clear per reload.
 
-## 2026-12-27 本地 0.1.0（三点版与工具参数测速）
+Each row is a separate process. RSS and heap changes are in MiB. The probe requests GC before the run, immediately afterward and after the optional idle period. Between the last two it samples every five seconds **without** requesting GC. Dashes mean no idle period was requested.
 
-Node 26.15.1、Pi SDK 1.11.0，复用下文的 `npm run bench -- --baseline --warm`，单次运行。脚本向 SDK 派发合成正文，状态栏是模拟接收器；这不测实际浏览器渲染、动画持续刷新或工具负载。
+| SDK | Reloads | Variant | Initial RSS | Immediate RSS | RSS at 35 s | Heap change: immediate / rested |
+| --- | ---: | --- | ---: | ---: | ---: | ---: |
+| 1.12.0 | 100 | same | 196.84 | 205.62 | — | +0.94 / — |
+| 1.12.0 | 100 | stub | 166.07 | 213.95 | — | +2.58 / — |
+| 1.12.0 | 100 | alternate | 194.18 | 311.45 | — | +4.41 / — |
+| 1.12.0 | 100 | unique | 194.31 | 295.81 | 148.64 | +9.53 / +4.65 |
+| 1.12.0 | 500 | unique | 207.93 | 338.91 | 164.50 | +9.79 / +5.54 |
+| 1.11.0 | 100 | unique | 193.57 | 298.87 | 147.55 | +9.47 / +4.67 |
 
-| 组别 | μs/事件 | reload 中位数 | GC 后存活堆，重载前 → 100 次后（字节） | 状态清理次数 |
+Both 100-edit runs with idle sampling released most of the extra RSS between 15 and 20 seconds. The 500-edit run did so between 5 and 10 seconds. All 500 version and cleanup checks passed; reload P50/P95 was 88.0/161.8 ms. Initial RSS also includes compiler startup, so a lower final RSS does not imply zero retained cost. These runs cannot establish a per-reload leak rate.
+
+Three additional observations came from temporary instrumentation on SDK 1.12.0, not from the checked-in probe:
+
+- With the full imports but a factory that returned after registering a dummy command, 100 edits still added 8.33 MiB of live heap and 86.74 MiB of immediate RSS. That control bypassed the meter, UI and event handlers; it differs from the small `stub` above.
+- Weak references after 100 and 200 edits found only the current factory, session state, meter and timer among the tracked instances. After `agent_end` no tracked meter or timer remained.
+- Comparing V8 snapshots after one and 100 edits, the largest new array was the backing table of Babel Traverse's `path` WeakMap (about 2 MiB). Table capacity is not a count of live keys. A JS heap snapshot cannot account for all resident memory.
+
+These observations implicate compilation and delayed memory reclamation, not a specific proven leak. If the loader or Node version changes, rerun the controls and compare idle recovery before changing the [extension architecture](adr/2026-12-26-use-native-pi-extension-apis.md).
+
+## Multiple sessions on Linux
+
+```sh
+node benchmarks/sessions.ts 3 30
+```
+
+[The session probe](../benchmarks/sessions.ts) starts one SDK process, then two more. Each has a control extension, 25 warmup responses and a distinct expected final count. Every cycle sends 50 synthetic text deltas, 50 tool argument deltas and a final message, then sleeps for 250 ms. Each timed phase contains 120 cycles. Times below count scheduled sleep, excluding work. After GC, the parent sums the children's proportional set sizes (PSS) from `/proc/<pid>/smaps_rollup`, excluding itself.
+
+| SDK 1.11.0, KiB | One child | Three at start | Three at 30 s | Three at 60 s |
 | --- | ---: | ---: | ---: | ---: |
-| 空监听 | 6.03 | 1.71 ms | 40,224,704 → 40,987,032 | 0 |
-| 隐藏 | 8.09 | 9.94 ms | 40,392,704 → 41,364,936 | 100 |
-| 显示 | 7.99 | 15.91 ms | 40,422,664 → 41,395,592 | 100 |
+| Listener only | 129470 | 382109 | 270004 | 309497 |
+| Meter hidden | 169629 | 499040 | 277508 | 329711 |
+| Meter visible | 173067 | 503430 | 291648 | 324319 |
 
-相对空监听，显示组每事件多约 1.96 μs，存活堆差从 0.189 MiB 增至 0.390 MiB。显示组 reload 中位数高于早期记录，未分离机器负载、编译器和代码变动的影响。不能把本轮读数外推为无泄漏或真实终端的延迟上限。
+At the last sample the visible group exceeded the control by `(324319 − 309497) / 3 / 1024 = 4.82 MiB` per process. The much larger initial difference matters for concurrent startup. PSS apportions shared pages; the [isolated process approach](https://github.com/1jehuang/jcode/blob/c2d2a8be4c161ed7fbd450a2faa14650d0debb1a/scripts/bench_session_pss.py#L135-L150) avoids summing unrelated processes. This short run says little about long-lived Pi Web workers or the marginal cost of a session in a shared heap.
 
-## 2026-12-26 本地 0.1.0（等待动画加入前）
+## Pi Web and package checks
 
-与下文原型同一环境。此处为独立实现的离线测试，运行初版 CLI 基准后另修正了命令补全消费回车的问题；已在 CLI 1.12.0 PTY 中复查 /speed、/speed hide 和 /speed show。模拟 SDK 的网络与状态栏不包含真实浏览器开销。
+Both Pi CLI versions (1.11.0 and 1.12.0) registered exactly one `speed` command from the locally installed release tarball. A separate Pi Web 0.26.0 instance with SDK 1.12.0 used a temporary agent directory, dummy credentials and a local Responses SSE fixture (ten text chunks about 200 ms apart). These browser checks were manual experiments, not part of `npm test`.
 
-### SDK 1.11.0
-
-`npm run bench -- --baseline --warm`：每组独立 Node 进程和临时目录，额外加载同一个空监听 TS 扩展；先由独立进程预热 Jiti 文件缓存。合成 1 万次更新预热、5 轮各 5 万次同一中英混排增量。完成后测 GC 存活堆，再执行 100 次同源码 reload，每次检查命令与响应显示，结束后再次 GC。中位重载耗时不含前五次。绝对值以单次实验为限。
-
-| 组别 | μs/事件 | reload 中位数 | 重载前存活堆相对基准 | 100 次后存活堆相对基准 |
-| --- | ---: | ---: | ---: | ---: |
-| 仅空监听 | 5.96 | 2.03 ms | — | — |
-| 加载并隐藏 | 7.51 | 5.85 ms | +0.153 MiB | +0.317 MiB |
-| 加载并显示 | 7.08 | 4.99 ms | +0.158 MiB | +0.313 MiB |
-
-隐藏组没有写入非空状态；两个插件组都观察到 100 次状态清理。显示组 100 次后相对基准又多出约 0.154 MiB；不能由此证明无泄漏。隐藏组略慢不宜解释为显示更快。压力测试中 RSS 差异比存活堆大得多，不能把后者当作总内存。
-
-- `npm run bench -- --baseline` 不提前编译：显示组重载前存活堆比空监听多约 1.61 MiB，超过最初的 1 MiB 目标。
-- `npm run bench` 不加载其他 TS 扩展、不预热：显示组比无扩展多约 7.85 MiB。该差值包含首次激活扩展加载器和编译路径，并非每个会话保留的计量数据大小。
-
-### CLI 1.12.0
-
-设 `PI_BIN` 为独立 CLI 的实际路径。每组都用新的进程、临时 HOME、相同 RPC 参数，首对单列，随后交替启动。记录原始配对结果和命令就绪时间，不等同于 PTY 输入就绪。
-
-- `npm run bench:cli -- 7 --baseline`：前后两个标记扩展夹住被测入口。7 对暖启动加载区间差的中位数为 **+4.46 ms**。整个 RPC 就绪差中位数为 −7.7 ms，波动较大，不能推断加速。
-- `npm run bench:cli -- 5`：对比完全不载入扩展，5 对的 RPC 就绪差中位数为 **+222.5 ms**。这包括启用第一个扩展的成本；不能拿 4.46 ms 代表首次启用的全部开销。
-
-后续 Web、PSS 与热重载检查见本文开头。真实账号档位兑现未使用此基准验证。
-
-## 2026-12-26 隔离原型观察
-
-Linux 2 vCPU、约 3.8 GiB RAM，Node 26.15.1，Pi CLI 1.12.0，Pi Web 0.25.0 所用的 Pi SDK 1.11.0。临时单文件 TS 原型约 3 KB，使用独立 HOME、离线模式、内存会话、模拟状态栏。没有实际模型请求、浏览器渲染或生产扩展组合。临时原型、日志及缓存已清理；以下是历史摘要，不是仓库内可直接重跑的正式基准。
-
-| 比较 | 基准 | 加原型 | 说明 |
-| --- | ---: | ---: | --- |
-| CLI 启动中位数 | 1070 ms | 1028 ms | 10 对交替启动到 RPC get_commands 验证，噪声大，不能推断加速 |
-| CLI RSS 中位数 | 94.365 MiB | 94.575 MiB | 配对差值中位数 +0.18 MiB |
-| 模块标记区间中位数 | 空 1.12 ms | 新路径 143.17 ms，缓存 2.38 ms | 5 组，不等于整个 CLI 启动时间 |
-| SDK 10 万个更新事件中位数 | 828.1 ms | 1243.7 ms | 预热 2 万，7 轮；中位数之差约 4.16 μs/事件，不含真实 UI |
-| 同版本 reload 中位数 | 2.35 ms | 4.11 ms | 60 次，耗时排除前 5 次 |
-| 60 次 reload 后 GC 存活堆增量 | 0.832 MiB | 0.833 MiB | 不能据此证明绝无泄漏 |
-
-另测：200 次间隔约 10 ms 的更新共触发 5 次状态写入（含最终更新）。每次修改 TS 命令描述再 reload，60 次后存活堆 +3.01 MiB，RSS +39.84 MiB，中位耗时 55.52 ms。未分离加载器与插件的贡献。SDK 另测 .mjs / .cjs 入口时首次改动后仍读到旧命令描述，因此暂不以预编译替代 TS；换 SDK 后重测。
-
-## 正式版本复测
-
-参考 [Jcode 基准设计](jcode.md) 补充 PTY 输入就绪、流式输入延迟及多会话 PSS 增量。三组使用相同模型与标准档：未加载扩展、加载但隐藏、加载并显示。Fast 另测，不把服务端调度差异归给 UI。
-
-- 使用可版本化的离线夹具与脚本，保存环境、版本、样本数、原始指标和汇总。固定输入；随机化需要记录种子，默认 42。基准组和插件组除被测扩展外完全相同，交错执行。新路径和缓存命中分开计时，确认命令已注册。
-- 合成固定速率、突发和长流，分开测事件分发、计算与实际 UI 开销；统计事件数、状态写入数、耗时分布。CLI 及 Pi Web 还要实测底部渲染、窄屏、前后台切换与并行会话。
-- 至少 100 次同版本 reload，并另测每次修改代码后 reload。逐轮确认命令唯一、实际版本更新、状态清理和回调次数。观察预热后强制 GC 的 heapUsed、RSS、external 趋势，比较对照组；不能以单次 RSS 或绝对增长认定泄漏。
-- 初步预算（非承诺）：缓存加载额外 <10 ms，每流事件额外 <10 μs，稳态额外存活 JS 堆 <1 MiB。空闲无轮询、无网络和周期性写盘；正文采样至多 2 Hz，等待动画按每 300 ms 一帧单独测试，另加开始/结束等状态变化。合成事件循环不能代表等待动画的实际渲染和 RPC 开销。超出时先剖析再决定是否改变构建方式。
-
-## 区分模型测速和插件开销
-
-模型测速需要相同的 Provider、认证路径、模型、推理强度和提示样本，区分缓存冷热、重试和工具调用。只记录脱敏的数字及档位，不保留原始请求或凭据。真实计费实验需单独授权。对比请求档位与响应中明确返回的档位，未确认兑现的样本不能当作已兑现 Fast。报告样本量、失败数、首段文本延迟与整体吞吐，不以单次峰值作结论。
+Chromium at 1280×800 and Android-style touch emulation at 390×780 and 320×780 showed waiting, estimated and final readings without horizontal overflow. A mixed Chinese/Latin draft survived streaming. Hide/show restored the status; on mobile the Send button submitted commands. Tier switching was checked without paid inference. After a client reconnects, check `/speed show` even if the meter was already visible. Repeat these checks after changes to the composer or Pi's status API. Emulation does not cover a physical Android keyboard, device fonts or every animation frame.
