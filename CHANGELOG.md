@@ -2,8 +2,9 @@
 
 This project follows [Semantic Versioning](https://semver.org/). Before 1.0, breaking changes bump the minor version.
 
-## Unreleased
+## 0.2.0 - 2026-12-27
 
+- First npm release. Install from npm with `pi install npm:pi-speed` or use the matching GitHub tag `v0.2.0`.
 - Append `default` to a tier or display command to apply it now and save just that preference for new and reloaded sessions. Plain commands remain session-only.
 - Complete the optional suffix in Pi CLI and show saved defaults in `/speed` when they differ from the session.
 

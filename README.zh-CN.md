@@ -14,15 +14,18 @@
 
 ## 安装
 
-```sh
-pi install git:github.com/FuqingZh/pi-speed
-```
+**两种来源选一种即可。** npm 安装最新发布版，GitHub 安装默认分支的代码。
 
-以上命令安装 GitHub 默认分支的代码。`v0.1.0` 仅支持手动编辑配置文件来保存默认值。使用 npm 版前，请先确认 [npm 包页面](https://www.npmjs.com/package/pi-speed) 指向 `FuqingZh/pi-speed`，再执行 `pi install npm:pi-speed`。两种来源选一种即可。
+| 操作 | [npm](https://www.npmjs.com/package/pi-speed) | [GitHub](https://github.com/FuqingZh/pi-speed) |
+| --- | --- | --- |
+| 安装 | `pi install npm:pi-speed` | `pi install git:github.com/FuqingZh/pi-speed` |
+| 固定版本 | `pi install npm:pi-speed@0.2.0` | `pi install git:github.com/FuqingZh/pi-speed@v0.2.0` |
+| 临时试用 | `pi -e npm:pi-speed` | `pi -e git:github.com/FuqingZh/pi-speed` |
+| 卸载 | `pi remove npm:pi-speed` | `pi remove git:github.com/FuqingZh/pi-speed` |
 
 已有 Pi 会话执行 `/reload`。Pi Web 使用相同的 Agent 目录时，新建会话即可加载，读数位于输入框下方。初始状态未出现时，执行 `/speed show`。
 
-临时试用：`pi -e git:github.com/FuqingZh/pi-speed`。在本地仓库中可运行 `pi -e ./index.ts`。不要重复加载，也不要与占用 `/speed` 或同时改写档位的扩展混用。卸载时使用 `pi remove` 加安装时的来源。
+卸载固定版本时，请在 `pi remove` 后使用安装时的完整来源（含版本号）。本地开发可运行 `pi -e ./index.ts`。不要与占用 `/speed` 或同时改写档位的扩展混用。
 
 ## 命令
 
@@ -106,6 +109,6 @@ npm test
 node benchmarks/usage.ts
 ```
 
-SDK 测试使用临时 Agent 目录、虚拟凭据和模拟响应。发布遵循 [SemVer](https://semver.org/lang/zh-CN/)，npm 版本与 Git 标签对应（`0.1.0` → `v0.1.0`）。
+SDK 测试使用临时 Agent 目录、虚拟凭据和模拟响应。发布遵循 [SemVer](https://semver.org/lang/zh-CN/)，npm 版本与 Git 标签对应（`0.2.0` → `v0.2.0`）。
 
 工程文档（英文）：[档位回执与实测](https://github.com/FuqingZh/pi-speed/blob/main/docs/fast-mode.md) · [估算精度](https://github.com/FuqingZh/pi-speed/blob/main/docs/estimation.md) · [扩展开销](https://github.com/FuqingZh/pi-speed/blob/main/docs/benchmarks.md) · [设计决策](https://github.com/FuqingZh/pi-speed/tree/main/docs/adr)

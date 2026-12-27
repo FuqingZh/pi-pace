@@ -1,6 +1,6 @@
 {
   "name": "pi-speed",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Show live token throughput and select Standard, Fast or Ultrafast processing in Pi.",
   "license": "MIT",
   "author": "Fuqing Zhang",

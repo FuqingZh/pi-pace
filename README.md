@@ -14,15 +14,18 @@ See how fast Pi generates text **and tool arguments** without replacing its foot
 
 ## Install
 
-```sh
-pi install git:github.com/FuqingZh/pi-speed
-```
+**Choose one source.** npm installs the latest release. GitHub installs the default branch.
 
-This installs the current GitHub branch. The `v0.1.0` release supports manual defaults only. For the npm distribution, check that [the listing](https://www.npmjs.com/package/pi-speed) points to `FuqingZh/pi-speed` before using `pi install npm:pi-speed`. Use one source, not both.
+| Action | [npm](https://www.npmjs.com/package/pi-speed) | [GitHub](https://github.com/FuqingZh/pi-speed) |
+| --- | --- | --- |
+| Install | `pi install npm:pi-speed` | `pi install git:github.com/FuqingZh/pi-speed` |
+| Pin 0.2.0 | `pi install npm:pi-speed@0.2.0` | `pi install git:github.com/FuqingZh/pi-speed@v0.2.0` |
+| Try once | `pi -e npm:pi-speed` | `pi -e git:github.com/FuqingZh/pi-speed` |
+| Remove | `pi remove npm:pi-speed` | `pi remove git:github.com/FuqingZh/pi-speed` |
 
 Run `/reload` in an existing Pi session. In Pi Web, use the same agent directory and start a new session. The status appears below the composer. If the initial status is missing, run `/speed show`.
 
-To try it without installing, run `pi -e git:github.com/FuqingZh/pi-speed`. For a local checkout use `pi -e ./index.ts`. Use only one copy, and disable other extensions that register `/speed` or modify the same tier. Remove with `pi remove` and the same source you installed.
+To remove a pinned version, pass the exact source you installed, including the version, to `pi remove`. For a local checkout use `pi -e ./index.ts`. Disable other extensions that register `/speed` or modify the same tier.
 
 ## Commands
 
@@ -106,6 +109,6 @@ npm test
 node benchmarks/usage.ts
 ```
 
-The SDK tests use temporary agent directories, fake credentials and simulated streams. Releases use [SemVer](https://semver.org/) with matching npm versions and Git tags (`0.1.0` → `v0.1.0`).
+The SDK tests use temporary agent directories, fake credentials and simulated streams. Releases use [SemVer](https://semver.org/) with matching npm versions and Git tags (`0.2.0` → `v0.2.0`).
 
 [Tier reports and live measurements](https://github.com/FuqingZh/pi-speed/blob/main/docs/fast-mode.md) · [Estimate accuracy](https://github.com/FuqingZh/pi-speed/blob/main/docs/estimation.md) · [Extension overhead](https://github.com/FuqingZh/pi-speed/blob/main/docs/benchmarks.md) · [Design decisions](https://github.com/FuqingZh/pi-speed/tree/main/docs/adr)
