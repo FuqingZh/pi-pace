@@ -1,0 +1,90 @@
+# pi-speed
+
+[简体中文](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+
+See how fast Pi generates text **and tool arguments** without replacing its footer. Use `/speed` to request faster processing for one session. By default, only the meter is on.
+
+```text
+··· t/s           Standard
+⚡··· t/s          Fast
+⚡~ 72.5 t/s
+⚡Ø 66.1 t/s
+```
+
+## Install
+
+```sh
+pi install git:github.com/FuqingZh/pi-speed@v0.1.0
+```
+
+For the npm distribution, check that [the listing](https://www.npmjs.com/package/pi-speed) points to `FuqingZh/pi-speed` before using `pi install npm:pi-speed`. Use one source, not both.
+
+Run `/reload` in an existing Pi session. In Pi Web, use the same agent directory and start a new session. The status appears below the composer. If the initial status is missing, run `/speed show`.
+
+To try the GitHub release without installing it, run `pi -e git:github.com/FuqingZh/pi-speed@v0.1.0`. For a local checkout use `pi -e ./index.ts`. Use only one copy, and disable other extensions that register `/speed` or modify the same tier. Remove with `pi remove` and the same source you installed.
+
+## Commands
+
+| Command | Effect |
+| --- | --- |
+| `/speed` | Show the current selection, last request, reported tier, first delta and first text latency, usage and throughput. |
+| `/speed fast` | Request Fast on eligible models. |
+| `/speed ultrafast` | Request Ultrafast on eligible OpenAI API-key models only. |
+| `/speed standard` | Stop adding a tier. Leave other request settings intact. |
+| `/speed hide` · `/speed show` | Hide or restore the meter without changing the tier. |
+
+**Fast and Ultrafast can cost more or consume more subscription quota.** Changes apply to subsequent requests, not the one in flight. The extension never lowers reasoning effort. An unsupported selection leaves the previous mode in place. If that mode becomes ineligible, Pi Speed returns to Standard instead of choosing another paid tier.
+
+## Compatibility
+
+- **Pi CLI / SDK:** supported baseline 1.11.0, tested on 1.11.0 and 1.12.0. **Node.js:** 22.19.0 or newer for npm-based hosts. Pi supplies the extension API. No additional runtime dependencies, telemetry, model probes or tokenizer.
+- **Pi Web:** browser-tested with 0.26.0 (Pi SDK 1.12.0). The embedded SDK matters, not the version of a separate CLI on the same machine.
+- **Meter:** no model version floor. Live estimates require streamed text or tool arguments. Final averages require usable output counts and timing.
+- **Tier selection:** the earliest listed OpenAI models are GPT-5.6 Sol for Fast and GPT-6 Astra for Ultrafast. Anthropic Fast starts at Claude Opus 5. **Only these exact IDs match**, not every later release or alias.
+
+| Provider | Mode | Model IDs |
+| --- | --- | --- |
+| OpenAI | Fast | `gpt-5.6-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.3-astra` |
+| OpenAI | Ultrafast | `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra`, `gpt-6.2-sol` |
+| Anthropic | Fast | `claude-opus-5`, `claude-opus-5-5`, `claude-fable-5-2`, `claude-mythos-5-2` |
+
+Direct OpenAI Responses uses `fast` for API keys and `priority` for ChatGPT OAuth. Legacy `openai-codex` requires OAuth. Direct Anthropic Messages uses `speed: fast`. Account eligibility still applies. Proxy endpoints, model mismatches, existing `service_tier` or `speed` fields and experimental persistent reasoning are not overridden.
+
+## Reading the meter
+
+| Example | Meaning |
+| --- | --- |
+| `··· t/s` | Idle. While waiting for a sample, one dot lights up every 300 ms. |
+| `⚡~ 72.5 t/s` | Estimated from the current text or tool argument stream. |
+| `⚡ 72.5 t/s` | Measured from fresh, matched Google GenerateContent candidate counts. |
+| `⚡Ø 66.1 t/s` | Average for the last model response, not the whole agent run. |
+
+The numbers are examples. One bolt means Fast is selected; two mean Ultrafast. **A bolt is not confirmation.** `Injected` records what this extension added. `Reported service tier` is the terminal OpenAI response field, or `unknown` if absent. Anthropic's `usage.speed` is not interpreted yet. With ChatGPT OAuth, `priority` followed by `default (OAuth: Fast unverified)` proves neither a downgrade nor acceleration. Neither the tier label nor throughput is a bill.
+
+Live estimates skip the first chunk of each content block, sample at intervals of at least 500 ms and smooth the result. Code generated for Codemode, Write, Edit and Bash counts; tool execution, tool results and reasoning summaries do not. A single chunk has no measurable interval. Stale or ambiguous counts fall back to estimation.
+
+`Ø` uses the final output count (which may include reasoning and tool arguments) divided by the whole response duration, including initial latency. Local elapsed time is used if Pi provides no duration. Errors, aborts, pending or deferred messages and missing final data return to static dots.
+
+## Optional defaults
+
+Create `~/.pi/agent/extensions/speed.json` only to change the defaults. For a custom agent directory use `$PI_CODING_AGENT_DIR/extensions/speed.json`.
+
+```json
+{
+  "defaultMode": "standard",
+  "show": true
+}
+```
+
+Values are read on session start or reload. Commands do not write settings. A paid default opts eligible sessions in automatically.
+
+## Development
+
+```sh
+npm ci --ignore-scripts
+npm run check
+npm test
+node benchmarks/usage.ts
+```
+
+The SDK tests use temporary agent directories, fake credentials and simulated streams. The [engineering notes](https://github.com/FuqingZh/pi-speed/tree/main/docs) cover tier reporting, estimation accuracy, performance and test limits. Releases use [SemVer](https://semver.org/) with matching npm versions and Git tags (`0.1.0` → `v0.1.0`).

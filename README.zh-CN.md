@@ -1,0 +1,90 @@
+# pi-speed
+
+[English](README.md) · [更新日志](CHANGELOG.md) · [MIT 许可证](LICENSE)
+
+在 Pi 原生底栏查看模型生成**正文和工具参数**的速度，用 `/speed` 为当前会话选择处理档位。默认只测速，不请求加速。
+
+```text
+··· t/s           Standard
+⚡··· t/s          Fast
+⚡~ 72.5 t/s
+⚡Ø 66.1 t/s
+```
+
+## 安装
+
+```sh
+pi install git:github.com/FuqingZh/pi-speed@v0.1.0
+```
+
+使用 npm 版前，请先确认 [npm 包页面](https://www.npmjs.com/package/pi-speed) 指向 `FuqingZh/pi-speed`，再执行 `pi install npm:pi-speed`。两种来源选一种即可。
+
+已有 Pi 会话执行 `/reload`。Pi Web 使用相同的 Agent 目录时，新建会话即可加载，读数位于输入框下方。初始状态未出现时，执行 `/speed show`。
+
+临时试用 GitHub 版本：`pi -e git:github.com/FuqingZh/pi-speed@v0.1.0`。在本地仓库中可运行 `pi -e ./index.ts`。不要重复加载，也不要与占用 `/speed` 或同时改写档位的扩展混用。卸载时使用 `pi remove` 加安装时的来源。
+
+## 命令
+
+| 命令 | 作用 |
+| --- | --- |
+| `/speed` | 查看当前选择、最近请求、返回档位、首次增量与首次正文延迟、用量和速率。 |
+| `/speed fast` | 为符合条件的模型请求 Fast。 |
+| `/speed ultrafast` | 仅为支持的 OpenAI API Key 模型请求 Ultrafast。 |
+| `/speed standard` | 停止注入档位，保留其他来源的设置。 |
+| `/speed hide` · `/speed show` | 隐藏或恢复测速显示，不改变档位。 |
+
+**Fast 和 Ultrafast 可能增加费用或订阅额度消耗。** 切档从下一次请求生效，不改变推理强度。选择不支持的档位时保留原选择。如果当前加速档失去资格，扩展会重置到 Standard，不会改用另一付费档。
+
+## 兼容性
+
+- **Pi CLI / SDK：** 最低支持 1.11.0，实测 1.11.0 和 1.12.0。通过 npm 运行时需 Node.js 22.19.0 或更高版本。Pi 提供扩展 API，无额外运行时依赖、遥测、模型探测或分词器。
+- **Pi Web：** 已在 0.26.0（内置 Pi SDK 1.12.0）中做浏览器测试。兼容性取决于内置 SDK，不取决于同机单独安装的 CLI。
+- **测速：** 不设模型版本下限。实时估算需要流式正文或工具参数，最终均速需要有效的输出量和时长。
+- **加速：** OpenAI Fast 最早列入 GPT-5.6 Sol，Ultrafast 最早列入 GPT-6 Astra；Anthropic Fast 从 Claude Opus 5 开始。**只匹配下列完整 ID**，不自动覆盖后续型号或别名。
+
+| 提供方 | 档位 | 模型 ID |
+| --- | --- | --- |
+| OpenAI | Fast | `gpt-5.6-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.3-astra` |
+| OpenAI | Ultrafast | `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra`, `gpt-6.2-sol` |
+| Anthropic | Fast | `claude-opus-5`, `claude-opus-5-5`, `claude-fable-5-2`, `claude-mythos-5-2` |
+
+直连 OpenAI Responses 时，API Key 请求 `fast`，ChatGPT OAuth 请求 `priority`。旧版 `openai-codex` 只接受 OAuth。直连 Anthropic Messages 请求 `speed: fast`。实际可用性仍取决于账户。代理端点、模型不符、已有 `service_tier` 或 `speed`、实验性 persistent reasoning 等情况不改写请求。
+
+## 如何读底栏
+
+| 示例 | 含义 |
+| --- | --- |
+| `··· t/s` | 待机时静止；等待有效样本时每 300 ms 轮换一个高亮点。 |
+| `⚡~ 72.5 t/s` | 依据当前正文或工具参数估算。 |
+| `⚡ 72.5 t/s` | 用可匹配且足够新的 Google GenerateContent 候选 token 计数差分计算。 |
+| `⚡Ø 66.1 t/s` | 最近一次模型响应的平均速率，不是整个 Agent 任务的平均值。 |
+
+数字仅为示例。一个闪电表示选择 Fast，两个表示 Ultrafast。**闪电不代表服务端已兑现加速。** `Injected` 是本扩展写入请求链的值，`Reported service tier` 是 OpenAI 终态事件的原始字段，缺失时为 `unknown`。暂未解析 Anthropic 的 `usage.speed`。ChatGPT OAuth 下请求 `priority` 却收到 `default (OAuth: Fast unverified)`，既不能证明降级，也不能证明加速。档位和速率都不能代替账单。
+
+正文和工具参数分段测速，每段跳过首块，每隔至少 500 ms 随新增量采样并平滑。Codemode、Write、Edit、Bash 等工具的参数属于模型生成；工具执行、返回值和推理摘要不参与估算。一次发完的内容没有可测区间。计数过期或归属不清时退回估算。
+
+`Ø` 使用最终输出量（可能含推理和工具参数）除以完整响应时长，包含首段等待。缺少 SDK 时长时用本地计时。错误、中止、待处理、延后返回或缺少有效最终用量时恢复静态三点。
+
+## 可选配置
+
+只有修改默认值时才需要创建 `~/.pi/agent/extensions/speed.json`。自定义目录使用 `$PI_CODING_AGENT_DIR/extensions/speed.json`。
+
+```json
+{
+  "defaultMode": "standard",
+  "show": true
+}
+```
+
+会话启动或重载时读取，命令不写回。将默认值改为付费档，会让符合条件的会话自动请求加速。
+
+## 开发
+
+```sh
+npm ci --ignore-scripts
+npm run check
+npm test
+node benchmarks/usage.ts
+```
+
+SDK 测试使用临时 Agent 目录、虚拟凭据和模拟响应。[工程文档](https://github.com/FuqingZh/pi-speed/tree/main/docs) 包含档位回执、估算精度、性能基准和验证范围。发布遵循 [SemVer](https://semver.org/lang/zh-CN/)，npm 版本与 Git 标签对应（`0.1.0` → `v0.1.0`）。

@@ -1,0 +1,57 @@
+{
+  "name": "pi-speed",
+  "version": "0.1.0",
+  "description": "Show live token throughput and select Standard, Fast or Ultrafast processing in Pi.",
+  "license": "MIT",
+  "author": "Fuqing Zhang",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/FuqingZh/pi-speed.git"
+  },
+  "homepage": "https://github.com/FuqingZh/pi-speed#readme",
+  "bugs": {
+    "url": "https://github.com/FuqingZh/pi-speed/issues"
+  },
+  "keywords": [
+    "pi-package",
+    "pi",
+    "pi-extension",
+    "tokens-per-second",
+    "fast-mode"
+  ],
+  "type": "module",
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "files": [
+    "index.ts",
+    "src/*.ts",
+    "README.zh-CN.md",
+    "CHANGELOG.md"
+  ],
+  "pi": {
+    "extensions": [
+      "./index.ts"
+    ]
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --test tests/*.test.ts",
+    "bench": "node --expose-gc benchmarks/sdk.ts",
+    "bench:cli": "node benchmarks/cli.ts",
+    "prepublishOnly": "npm run check && npm test"
+  },
+  "peerDependencies": {
+    "@earendil-works/pi-coding-agent": "*"
+  },
+  "peerDependenciesMeta": {
+    "@earendil-works/pi-coding-agent": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@earendil-works/pi-coding-agent": "1.11.0",
+    "@types/node": "22.19.15",
+    "typescript": "5.9.3"
+  }
+}
