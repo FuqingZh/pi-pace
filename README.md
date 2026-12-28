@@ -14,18 +14,18 @@ See how fast Pi generates text **and tool arguments** without replacing its foot
 
 ## Install
 
-**Choose one source.** npm installs the latest release. GitHub installs the default branch.
+**Install from GitHub.** The unscoped package `pi-speed` on npm is a different project. Ignore the npm instructions in the README bundled with the `v0.2.0` tag and archive.
 
-| Action | [npm](https://www.npmjs.com/package/pi-speed) | [GitHub](https://github.com/FuqingZh/pi-speed) |
-| --- | --- | --- |
-| Install | `pi install npm:pi-speed` | `pi install git:github.com/FuqingZh/pi-speed` |
-| Pin 0.2.0 | `pi install npm:pi-speed@0.2.0` | `pi install git:github.com/FuqingZh/pi-speed@v0.2.0` |
-| Try once | `pi -e npm:pi-speed` | `pi -e git:github.com/FuqingZh/pi-speed` |
-| Remove | `pi remove npm:pi-speed` | `pi remove git:github.com/FuqingZh/pi-speed` |
+| Action | Command |
+| --- | --- |
+| Install the release | `pi install git:github.com/FuqingZh/pi-speed@v0.2.0` |
+| Track the default branch | `pi install git:github.com/FuqingZh/pi-speed` |
+| Try the release | `pi -e git:github.com/FuqingZh/pi-speed@v0.2.0` |
+| Remove the release | `pi remove git:github.com/FuqingZh/pi-speed@v0.2.0` |
 
 Run `/reload` in an existing Pi session. In Pi Web, use the same agent directory and start a new session. The status appears below the composer. If the initial status is missing, run `/speed show`.
 
-To remove a pinned version, pass the exact source you installed, including the version, to `pi remove`. For a local checkout use `pi -e ./index.ts`. Disable other extensions that register `/speed` or modify the same tier.
+For `pi remove`, use the exact source you installed. For a local checkout use `pi -e ./index.ts`. Disable other extensions that register `/speed` or modify the same tier.
 
 ## Commands
 
@@ -109,6 +109,6 @@ npm test
 node benchmarks/usage.ts
 ```
 
-The SDK tests use temporary agent directories, fake credentials and simulated streams. Releases use [SemVer](https://semver.org/) with matching npm versions and Git tags (`0.2.0` → `v0.2.0`).
+The SDK tests use temporary agent directories, fake credentials and simulated streams. Releases use [SemVer](https://semver.org/) with Git tags such as `v0.2.0`.
 
 [Tier reports and live measurements](https://github.com/FuqingZh/pi-speed/blob/main/docs/fast-mode.md) · [Estimate accuracy](https://github.com/FuqingZh/pi-speed/blob/main/docs/estimation.md) · [Extension overhead](https://github.com/FuqingZh/pi-speed/blob/main/docs/benchmarks.md) · [Design decisions](https://github.com/FuqingZh/pi-speed/tree/main/docs/adr)
