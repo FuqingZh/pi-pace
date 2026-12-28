@@ -45,7 +45,7 @@ try {
     writeFileSync(metricsPath, metrics.replace('return "wait";', `return "wait-${version}";`));
   }
   writeVersion(0);
-  const { session, errors, ui, close } = await openSession({ extensionPath });
+  const { session, errors, ui, close, initialModel } = await openSession({ extensionPath });
   try {
     const times: number[] = [];
     const before = await memory();
@@ -60,7 +60,7 @@ try {
       if (variant !== "stub") {
         assert.equal(ui.clears, i);
         assert.equal(ui.status, "··· t/s");
-        await runner.emitBeforeProviderRequest({ model: "gpt-6.3-astra" });
+        await runner.emitBeforeProviderRequest({ model: initialModel.id });
       }
       ui.notice = "";
       await session.prompt("/pace");

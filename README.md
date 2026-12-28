@@ -46,15 +46,24 @@ Changes apply only to this session unless you append `default`. This applies the
 
 ## Compatibility
 
-- **Pi CLI / SDK:** supported baseline 1.11.0, tested on 1.11.0 and 1.12.0. **Node.js:** 22.19.0 or newer for npm-based hosts. Pi supplies the extension API. No additional runtime dependencies, telemetry, model probes or tokenizer.
-- **Pi Web:** the original meter was browser-tested on 0.26.0. The new commands were tested through its embedded Pi SDK 1.12.0, not in the browser.
-- **Meter:** no model version floor. Live estimates require streamed text or tool arguments. Final averages require usable output counts and timing.
-- **Tier selection:** the earliest listed OpenAI models are GPT-5.6 Sol for Fast and GPT-6 Astra for Ultrafast. Anthropic Fast starts at Claude Opus 5. **Only these exact IDs match**, not every later release or alias.
+| Runtime | Version |
+| --- | --- |
+| Pi CLI / SDK | `>=0.99.0` |
+| Pi Web (SDK) | `>=0.99.0` |
+| Node.js (npm hosts) | `>=22.19.0` |
 
-| Provider | Mode | Model IDs |
+Pi supplies the extension API. No additional runtime dependencies, telemetry, model probes or tokenizer.
+
+### Meter and acceleration
+
+**The meter is not limited to the models below.** Live estimates require streamed text or tool arguments. Final averages require usable output counts and timing.
+
+**Acceleration matches only the exact model IDs below**, not later releases or aliases. Ultrafast requires a direct OpenAI API key.
+
+| Provider | Available tiers | Model IDs |
 | --- | --- | --- |
-| OpenAI | Fast | `gpt-5.6-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.3-astra` |
-| OpenAI | Ultrafast | `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra`, `gpt-6.2-sol` |
+| OpenAI | Fast | `gpt-5.6-sol`, `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.3-astra` |
+| OpenAI | Fast + Ultrafast | `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra`, `gpt-6.2-sol` |
 | Anthropic | Fast | `claude-opus-5`, `claude-opus-5-5`, `claude-fable-5-2`, `claude-mythos-5-2` |
 
 Direct OpenAI Responses uses `fast` for API keys and `priority` for ChatGPT OAuth. Legacy `openai-codex` requires OAuth. Direct Anthropic Messages uses `speed: fast`. Account eligibility still applies. Proxy endpoints, model mismatches, existing `service_tier` or `speed` fields and experimental persistent reasoning are not overridden.

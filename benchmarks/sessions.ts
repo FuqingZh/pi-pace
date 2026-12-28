@@ -8,15 +8,16 @@ import { openSession } from "../tests/session.ts";
 
 async function worker(group: string, slot: number) {
   const show = group === "show";
-  const { session, ui, errors, close } = await openSession({ enabled: group !== "base", baseline: true,
+  const { session, ui, errors, close, initialModel } = await openSession({ enabled: group !== "base", baseline: true,
     config: JSON.stringify({ show }) });
-  const model = "gpt-6.3-astra";
+  const model = initialModel.id;
   const partial = {
     role: "assistant" as const, model, provider: "openai", api: "openai-responses",
     content: [], timestamp: 0, stopReason: "stop" as const,
     usage: { input: 0, output: 50 + slot, cacheRead: 0, cacheWrite: 0, totalTokens: 50 + slot,
       cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
   };
+  const completed = { ...partial, durationMs: 1000 };
   const runner = session.extensionRunner;
   async function cycle() {
     await runner.emitBeforeProviderRequest({ model });
@@ -25,7 +26,7 @@ async function worker(group: string, slot: number) {
         type: i < 50 ? "text_delta" : "toolcall_delta", delta: "abc中文", contentIndex: i < 50 ? 0 : 1, partial,
       } });
     }
-    await runner.emitMessageEnd({ type: "message_end", message: { ...partial, durationMs: 1000 } });
+    await runner.emitMessageEnd({ type: "message_end", message: completed });
     assert.equal(ui.status, show ? `Ø ${50 + slot}.0 t/s` : "");
     assert.deepEqual(errors, []);
   }

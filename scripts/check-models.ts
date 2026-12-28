@@ -1,7 +1,7 @@
 // Maintenance only. Nothing in the installed extension imports this script.
 import { readFileSync } from "node:fs";
 import { capabilities } from "../src/models.ts";
-import { sandbox } from "../tests/sandbox.ts";
+import { disposeRuntime, sandbox } from "../tests/sandbox.ts";
 
 type Remote = { experimental?: { modes?: Partial<Record<"fast" | "ultrafast", unknown>> } };
 type Catalog = Record<string, { models: Record<string, Remote> }>;
@@ -37,7 +37,7 @@ async function review() {
         }
       }
     } finally {
-      await runtime.dispose();
+      await disposeRuntime(runtime);
     }
   } finally {
     box.cleanup();

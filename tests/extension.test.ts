@@ -28,13 +28,13 @@ test("real SDK: offline wire tier, UI, retries, model changes, reload", async t 
     sent.push(body.service_tier);
     return responseStream(body.model);
   });
-  const { session, ui, errors, runtime, close } = await openSession();
+  const { session, ui, errors, runtime, close, initialModel: original } = await openSession();
   t.after(close);
   const commands = () => session.extensionRunner.getRegisteredCommands().map(c => c.name);
   assert.deepEqual(commands(), ["pace"]);
   const send = (arg: string) => session.prompt("/pace " + arg);
   const request = (fields = {}) => session.extensionRunner.emitBeforeProviderRequest({
-    model: "gpt-6.3-astra", ...fields,
+    model: original.id, ...fields,
   });
   await send("fast");
   assert.equal(ui.status, "⚡··· t/s");
@@ -65,13 +65,11 @@ test("real SDK: offline wire tier, UI, retries, model changes, reload", async t 
   await send("bad");
   assert.match(ui.notice, /standard\|fast/);
 
-  const other = runtime.getModel("openai", "gpt-6.3-astra-healthcare");
+  const other = runtime.getModel("openai", "gpt-4.1");
   assert.ok(other);
   await session.setModel(other);
   assert.match(ui.notice, /reset to standard/);
   assert.equal(ui.status, "··· t/s");
-  const original = runtime.getModel("openai", "gpt-6.3-astra");
-  assert.ok(original);
   await session.setModel(original);
   assert.deepEqual(await request(), { model: original.id });
   await send("fast");
@@ -84,7 +82,7 @@ test("real SDK: offline wire tier, UI, retries, model changes, reload", async t 
 });
 
 test("scan advances once per tick and stops across SDK lifecycle events", async t => {
-  const { session, ui, errors, close } = await openSession();
+  const { session, ui, errors, close, initialModel } = await openSession();
   t.after(close);
   t.mock.timers.enable({ apis: ["setInterval"] });
   let now = 0;
@@ -93,7 +91,7 @@ test("scan advances once per tick and stops across SDK lifecycle events", async 
     now += ms;
     t.mock.timers.tick(ms);
   };
-  const model = "gpt-6.3-astra";
+  const model = initialModel.id;
   const request = () => session.extensionRunner.emitBeforeProviderRequest({ model });
   const partial = {
     role: "assistant" as const, model, provider: "openai", api: "openai-responses",
@@ -135,16 +133,18 @@ test("scan advances once per tick and stops across SDK lifecycle events", async 
   tick(500);
   await delta();
   assertStopped("~ 2.2 t/s");
-  await session.extensionRunner.emitMessageEnd({ type: "message_end",
-    message: { ...partial, durationMs: 2000, usage: { ...partial.usage, output: 250 } } });
+  const completed = { ...partial, durationMs: 2000, usage: { ...partial.usage, output: 250 } };
+  await session.extensionRunner.emitMessageEnd({ type: "message_end", message: completed });
   assertStopped("Ø 125.0 t/s");
 
   const raw = (type: string, id: string, service_tier?: string) => session.extensionRunner.emit({
     type: "provider_stream_event", provider: partial.provider, model, api: partial.api,
     data: { type, response: { id, service_tier } },
   });
-  const end = (responseId: string) => session.extensionRunner.emitMessageEnd({ type: "message_end",
-    message: { ...partial, responseId, durationMs: 1000, usage: { ...partial.usage, output: 42 } } });
+  const end = (responseId: string) => {
+    const message = { ...partial, responseId, durationMs: 1000, usage: { ...partial.usage, output: 42 } };
+    return session.extensionRunner.emitMessageEnd({ type: "message_end", message });
+  };
   await request();
   await raw("response.created", "old");
   await request();
@@ -253,9 +253,9 @@ test("Claude raw speed belongs to the matched message and never changes SDK cost
 });
 
 test("config loads per session, malformed options fail closed and standard is idempotent", async t => {
-  const { session, ui, errors, close } = await openSession({ config: '{"defaultMode":"fast","show":false}' });
+  const { session, ui, errors, close, initialModel } = await openSession({ config: '{"defaultMode":"fast","show":false}' });
   t.after(close);
-  const model = "gpt-6.3-astra";
+  const model = initialModel.id;
   const request = () => session.extensionRunner.emitBeforeProviderRequest({ model });
   assert.deepEqual(await request(), { model, service_tier: "fast" });
   assert.equal(ui.status, "");

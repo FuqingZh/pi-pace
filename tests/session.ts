@@ -1,5 +1,5 @@
 import type { ExtensionUIContext } from "@earendil-works/pi-coding-agent";
-import { entry, sandbox } from "./sandbox.ts";
+import { disposeRuntime, entry, sandbox } from "./sandbox.ts";
 
 type Options = {
   enabled?: boolean;
@@ -60,13 +60,14 @@ export async function openSession({ enabled = true, config, baseline, oauth, war
     }
     const runtime = await ModelRuntime.create({ allowModelNetwork: false, authPath });
     if (!oauth) await runtime.setRuntimeApiKey("openai", "sk-offline-test-only");
-    const model = runtime.getModel("openai", "gpt-6.3-astra");
+    const model = runtime.getModel("openai", "gpt-6.3-astra") ?? runtime.getModel("openai", "gpt-6-sol");
     if (!model) throw new Error("Missing test model");
-    const loader = new DefaultResourceLoader({
+    const loaderOptions = {
       cwd, agentDir, noExtensions: true, additionalExtensionPaths: paths,
       disabledBuiltinExtensions: ["mcp"], noSkills: true, noPromptTemplates: true,
       noThemes: true, noContextFiles: true,
-    });
+    };
+    const loader = new DefaultResourceLoader(loaderOptions);
     await loader.reload();
     const { session } = await createAgentSession({
       cwd, agentDir, modelRuntime: runtime, model, noTools: "all",
@@ -86,11 +87,11 @@ export async function openSession({ enabled = true, config, baseline, oauth, war
     await session.bindExtensions({ mode: "rpc", uiContext: ui as unknown as ExtensionUIContext,
       onError: e => { errors.push(e.error); } });
     return {
-      session, ui, errors, runtime,
+      session, ui, errors, runtime, initialModel: model,
       async close() {
         try {
           session.dispose();
-          await runtime.dispose();
+          await disposeRuntime(runtime);
         } finally {
           cleanup();
         }

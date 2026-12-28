@@ -47,7 +47,7 @@ test("difference uses a real interval; duplicates cannot extend freshness or bri
 });
 
 test("SDK: a stale initial count and terminal backfill cannot displace tool or text estimates", async t => {
-  const { session, ui, runtime, close, errors } = await openSession();
+  const { session, ui, runtime, close, errors, initialModel } = await openSession();
   t.after(close);
   let now = 0;
   t.mock.method(performance, "now", () => now);
@@ -78,7 +78,7 @@ test("SDK: a stale initial count and terminal backfill cannot displace tool or t
   await delta("text_delta", 1);
   assert.equal(ui.status, "~ 28.0 t/s");
 
-  await select("openai", "gpt-6.3-astra");
+  await select("openai", initialModel.id);
   await delta("toolcall_delta", 0);
   now += 500;
   await delta("toolcall_delta", 30);

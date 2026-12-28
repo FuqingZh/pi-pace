@@ -1,9 +1,15 @@
+import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
 import { mkdtempSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const entry = fileURLToPath(new URL("../index.ts", import.meta.url));
+
+// ModelRuntime gained dispose() in Pi 1.11.0.
+export async function disposeRuntime(runtime: ModelRuntime) {
+  if ("dispose" in runtime && typeof runtime.dispose === "function") await runtime.dispose();
+}
 
 export function sandbox() {
   const cwd = mkdtempSync(join(tmpdir(), "pi-pace-"));

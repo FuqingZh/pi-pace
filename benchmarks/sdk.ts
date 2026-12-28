@@ -24,9 +24,9 @@ async function measure(group: string) {
   const show = group === "show";
   const baseline = process.argv.includes("--baseline");
   const warm = process.argv.includes("--warm");
-  const { session, ui, errors, close } = await openSession({ enabled, config: JSON.stringify({ show }), baseline, warm });
+  const { session, ui, errors, close, initialModel } = await openSession({ enabled, config: JSON.stringify({ show }), baseline, warm });
   try {
-    const model = "gpt-6.3-astra";
+    const model = initialModel.id;
     const partial = {
       role: "assistant" as const, model, provider: "openai", api: "openai-responses",
       content: [], timestamp: Date.now(), stopReason: "stop" as const,

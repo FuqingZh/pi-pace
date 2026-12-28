@@ -29,7 +29,7 @@ test("Pi completes the full argument prefix without consuming Enter on exact mat
 });
 
 test("saving a mode or visibility applies it now and persists only that field across reloads", async t => {
-  const { session, ui, close, errors } = await openSession({ oauth: true });
+  const { session, ui, close, errors, initialModel } = await openSession({ oauth: true });
   t.after(close);
   const file = join(process.env.PI_CODING_AGENT_DIR!, "extensions", "pace.json");
   const saved = () => JSON.parse(readFileSync(file, "utf8"));
@@ -55,7 +55,7 @@ test("saving a mode or visibility applies it now and persists only that field ac
   await send("show default");
   assert.equal(ui.status, "⚡··· t/s");
   assert.deepEqual(saved(), { defaultMode: "fast", show: true });
-  const model = "gpt-6.3-astra";
+  const model = initialModel.id;
   assert.deepEqual(await session.extensionRunner.emitBeforeProviderRequest({ model }), { model, service_tier: "priority" });
   await send("STANDARD  DEFAULT");
   assert.deepEqual(saved(), { defaultMode: "standard", show: true });
@@ -67,7 +67,7 @@ test("Ultrafast requires an eligible route even when saving and survives an inel
   const { session, ui, runtime, close, errors } = await openSession();
   t.after(close);
   const path = join(process.env.PI_CODING_AGENT_DIR!, "extensions", "pace.json");
-  const eligible = runtime.getModel("openai", "gpt-6.2-astra");
+  const eligible = runtime.getModel("openai", "gpt-6-astra");
   const other = session.model;
   assert.ok(eligible && other);
   await session.setModel(eligible);
@@ -125,10 +125,10 @@ test("bad arguments, unsupported tiers and failed saves change neither defaults 
 });
 
 test("unknown fields reject the entire file, even when it contains a valid paid default", async t => {
-  const { session, ui, close, errors } = await openSession();
+  const { session, ui, close, errors, initialModel } = await openSession();
   t.after(close);
   const file = join(process.env.PI_CODING_AGENT_DIR!, "extensions", "pace.json");
-  const model = session.model!.id;
+  const model = initialModel.id;
   for (const field of ["providers", "models", "future", "__proto__"]) {
     const data = JSON.stringify({ defaultMode: "fast", show: false, [field]: { openai: "standard" } });
     writeFileSync(file, data);
@@ -163,10 +163,10 @@ test("only pace.json supplies defaults; saving never imports other preferences",
 });
 
 test("temporary choices survive eligible switches; Standard persists across models and reloads", async t => {
-  const { session, ui, runtime, close, errors } = await openSession({ config: '{"defaultMode":"fast"}' });
+  const { session, ui, runtime, close, errors, initialModel: initial } = await openSession({ config: '{"defaultMode":"fast"}' });
   t.after(close);
-  const initial = session.model!;
-  const other = runtime.getModel("openai", "gpt-6.2-astra")!;
+  const other = runtime.getModel("openai", "gpt-6-astra");
+  assert.ok(other);
   await session.prompt("/pace standard");
   await session.setModel(other);
   assert.equal(ui.status, "··· t/s");

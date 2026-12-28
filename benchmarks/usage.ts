@@ -4,8 +4,9 @@ import { setImmediate as tick } from "node:timers/promises";
 import { openSession } from "../tests/session.ts";
 import { candidateSnapshot } from "../src/usage.ts";
 
-const { runtime, close } = await openSession({ enabled: false });
+const { runtime, close, initialModel } = await openSession({ enabled: false });
 
+const originalFetch = globalThis.fetch;
 type Frame = { type?: string; [key: string]: unknown };
 async function replay(provider: string, id: string, frames: Frame[], burst = false) {
   const model = runtime.getModel(provider, id);
@@ -15,22 +16,23 @@ async function replay(provider: string, id: string, frames: Frame[], burst = fal
   const seen: number[] = [];
   let tool = "";
   let final: number | undefined;
+  // Pi 0.99.0's Google adapter only uses global fetch. Replays run serially in this process.
+  globalThis.fetch = async () => {
+    const body = frames.map(f => (f.type ? `event: ${f.type}\n` : "") + `data: ${JSON.stringify(f)}\n\n`);
+    let i = 0;
+    const paced = () => new ReadableStream<Uint8Array>({
+      async pull(controller) {
+        await tick();
+        if (i === body.length) controller.close();
+        else controller.enqueue(new TextEncoder().encode(body[i++]));
+      },
+    });
+    return new Response(burst ? body.join("") : paced(), { headers: { "content-type": "text/event-stream" } });
+  };
   const events = runtime.streamSimple(model, {
     messages: [{ role: "user", content: "replay", timestamp: 0 }],
   }, {
     apiKey: "offline-fixture", maxRetries: 0,
-    fetch: async () => {
-      const body = frames.map(f => (f.type ? `event: ${f.type}\n` : "") + `data: ${JSON.stringify(f)}\n\n`);
-      let i = 0;
-      const paced = () => new ReadableStream<Uint8Array>({
-        async pull(controller) {
-          await tick();
-          if (i === body.length) controller.close();
-          else controller.enqueue(new TextEncoder().encode(body[i++]));
-        },
-      });
-      return new Response(burst ? body.join("") : paced(), { headers: { "content-type": "text/event-stream" } });
-    },
     onProviderStreamEvent: data => { raw.push(data); },
   });
   for await (const event of events) {
@@ -48,7 +50,7 @@ async function replay(provider: string, id: string, frames: Frame[], burst = fal
 }
 
 try {
-  const model = "gpt-6.3-astra";
+  const model = initialModel.id;
   const item = { id: "msg_test", role: "assistant", type: "message", content: [] };
   const call = { id: "ctc_x", call_id: "call_x", name: "codemode", type: "custom_tool_call" };
   const input = 'const s = "sample";\nreturn s.length';
@@ -100,5 +102,6 @@ try {
   assert.equal(google.final, 16);
   assert.deepEqual(google.raw.map((frame, i) => candidateSnapshot(frame, i * 500)?.output), [3, 8, undefined]);
 } finally {
+  globalThis.fetch = originalFetch;
   await close();
 }

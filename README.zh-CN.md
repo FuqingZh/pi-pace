@@ -46,15 +46,24 @@
 
 ## 兼容性
 
-- **Pi CLI / SDK：** 最低支持 1.11.0，实测 1.11.0 和 1.12.0。通过 npm 运行时需 Node.js 22.19.0 或更高版本。Pi 提供扩展 API，无额外运行时依赖、遥测、模型探测或分词器。
-- **Pi Web：** 原版底栏已在 0.26.0 中做过浏览器测试。新命令已通过其内置 Pi SDK 1.12.0 测试，尚未在浏览器中复测。
-- **测速：** 不设模型版本下限。实时估算需要流式正文或工具参数，最终均速需要有效的输出量和时长。
-- **加速：** OpenAI Fast 最早列入 GPT-5.6 Sol，Ultrafast 最早列入 GPT-6 Astra；Anthropic Fast 从 Claude Opus 5 开始。**只匹配下列完整 ID**，不自动覆盖后续型号或别名。
+| 运行环境 | 版本要求 |
+| --- | --- |
+| Pi CLI / SDK | `>=0.99.0` |
+| Pi Web（SDK） | `>=0.99.0` |
+| Node.js（npm 宿主） | `>=22.19.0` |
 
-| 提供方 | 档位 | 模型 ID |
+Pi 提供扩展 API。无额外运行时依赖、遥测、模型探测或分词器。
+
+### 测速与加速
+
+**测速不受下表限制。** 实时估算需要流式正文或工具参数，最终均速需要有效的输出量和时长。
+
+**加速只匹配下列完整模型 ID**，不自动包含后续型号或别名。Ultrafast 仅支持使用 API Key 直连 OpenAI。
+
+| 提供方 | 可请求档位 | 模型 ID |
 | --- | --- | --- |
-| OpenAI | Fast | `gpt-5.6-sol`, `gpt-6-astra`, `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-sol`, `gpt-6.1-terra`, `gpt-6.2-astra`, `gpt-6.2-sol`, `gpt-6.3-astra` |
-| OpenAI | Ultrafast | `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra`, `gpt-6.2-sol` |
+| OpenAI | Fast | `gpt-5.6-sol`, `gpt-6-sol`, `gpt-6-luna`, `gpt-6.1-terra`, `gpt-6.3-astra` |
+| OpenAI | Fast + Ultrafast | `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra`, `gpt-6.2-sol` |
 | Anthropic | Fast | `claude-opus-5`, `claude-opus-5-5`, `claude-fable-5-2`, `claude-mythos-5-2` |
 
 直连 OpenAI Responses 时，API Key 请求 `fast`，ChatGPT OAuth 请求 `priority`。旧版 `openai-codex` 只接受 OAuth。直连 Anthropic Messages 请求 `speed: fast`。实际可用性仍取决于账户。代理端点、模型不符、已有 `service_tier` 或 `speed`、实验性 persistent reasoning 等情况不改写请求。
