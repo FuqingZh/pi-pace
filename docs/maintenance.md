@@ -23,8 +23,25 @@ diff -u scripts/reviewed-models.txt .git/pace-catalog-review.txt
 
 ## Releases
 
-1. Update the version in `package.json` and the lockfile, the changelog and both READMEs. Run `npm ci --ignore-scripts`, `npm run check`, `npm test`, `node benchmarks/usage.ts` and `npm run check:pack -- .git/release`. The last command verifies file contents and loads an isolated offline installation. Check the registry name and owner before documenting npm as an installation source.
-2. First publication requires an npm account with permission to create the name. Check `npm whoami` and `npm view pi-pace` against the public registry. A 404 does not reserve the name. If it is taken, stop. From the checked artifact directory, verify `sha256sum -c SHA256SUMS` and publish the exact archive interactively with `npm publish ./pi-pace-VERSION.tgz --access public --tag latest --registry=https://registry.npmjs.org/`. Complete npm's browser challenge yourself. Do not share credentials. Keep the exact archive and checksums for the first GitHub release.
-3. For subsequent releases, configure npm's [trusted publisher](https://docs.npmjs.com/trusted-publishers/) for `FuqingZh/pi-pace`, workflow `release.yml`, environment `npm`, with publish permission. Configure the GitHub environment's tag restrictions and reviewers. No npm token is stored in the repository. A tag push alone does not publish anything.
-4. After CI passes, create and push the annotated `vX.Y.Z` tag at the reviewed commit. Dispatch **Publish Pi Pace** on that tag with its exact name as the confirmation input. For example: `gh workflow run release.yml --ref vX.Y.Z -f confirm=vX.Y.Z`. The workflow tests the SDK matrix, uses the lockfile job's single checked tarball, verifies ownership and version, publishes with OIDC, then compares the registry and GitHub downloads. If a version already exists it must match byte-for-byte. Never move a published tag or replace immutable npm content.
-5. Verify `npm view pi-pace version repository.url`, `gh release view` and fresh installations from both sources in separate agent directories. If a registry cache is stale, verify it first; do not republish. A release built with a different npm version can produce different gzip bytes. Recover the original archive rather than trying to overwrite it.
+A new stable `vX.Y.Z` tag starts [Publish Pi Pace](../.github/workflows/release.yml). The only publication approval is the GitHub `npm` environment review. Merging into `main` runs CI, not a release.
+
+1. Update the version in `package.json`, the lockfile and both READMEs. Add a nonempty `## X.Y.Z - YYYY-MM-DD` section to `CHANGELOG.md`. That section becomes the GitHub release notes.
+2. After CI passes on `main`, create an annotated tag at the reviewed commit and push just that tag. The workflow runs the SDK matrix again. Only the lockfile job uploads the tested tarball and `SHA256SUMS`.
+3. In the Actions run, check the commit, version, notes and SHA-256 in the job summary. Download `checked-release` if needed. Select **Review deployments → npm → Approve and deploy**. Reject the deployment if anything differs.
+4. The approved job checks that the tag still points to the reviewed commit on `main`. It publishes the exact archive via npm OIDC with provenance, checks npm's download and `latest`, then publishes and verifies the GitHub release. No local session needs to stay open.
+
+To rehearse, run `gh workflow run release.yml --ref main`. This builds and inspects the package without entering the environment, requesting an OIDC token or publishing. It cannot verify npm's trust configuration. Do not dispatch historical versions of the workflow.
+
+If npm succeeds but GitHub fails, rerun the failed job with the same artifact. An existing npm version must still be latest and match byte-for-byte. Never move a published tag, rebuild a different archive for the same version or overwrite existing assets. Recover the original archive if the artifact expires.
+
+### Approval and authentication
+
+Keep the GitHub `npm` environment restricted to **tags** matching `v*.*.*`, with `FuqingZh` as the required reviewer. Allow self-review for this single-maintainer repository and disable admin bypass. Review the release workflow itself before approving a tag.
+
+Bind npm's [trusted publisher](https://docs.npmjs.com/trusted-publishers/) to the exact repository, workflow filename and environment. This is a one-time maintainer action with npm 2FA:
+
+```sh
+npm trust github pi-pace --repo=FuqingZh/pi-pace --file=release.yml --env=npm --allow-publish
+```
+
+Use direct publish permission, not staging alone. Do not add an npm token to GitHub. If a binding already exists, inspect it with `npm trust list pi-pace` before changing anything.

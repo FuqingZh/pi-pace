@@ -4,6 +4,10 @@ on:
     branches: [main]
   pull_request:
   workflow_call:
+    inputs:
+      upload-release:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -43,7 +47,7 @@ jobs:
           node --permission --allow-fs-read='*' --allow-fs-write='/tmp/*'
           benchmarks/usage.ts
       - run: npm run check:pack -- release
-      - if: matrix.sdk == '1.11.0' && github.event_name == 'workflow_dispatch'
+      - if: matrix.sdk == '1.11.0' && inputs.upload-release
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         with:
           name: checked-release
