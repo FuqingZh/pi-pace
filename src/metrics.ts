@@ -31,10 +31,10 @@ export class Meter {
   private lastTextAt?: number;
   private textTotal = 0;
   private partialText = false;
-  complete = false;
+  private complete = false;
 
   get textRate(): number | undefined {
-    if (!this.complete || this.partialText || this.textMs < intervalMs) return;
+    if (!this.complete || this.partialText || this.textMs < intervalMs) return undefined;
     return this.textTotal * 1000 / this.textMs;
   }
   average?: number;

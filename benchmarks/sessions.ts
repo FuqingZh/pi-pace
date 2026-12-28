@@ -31,11 +31,10 @@ async function worker(group: string, slot: number) {
   }
   try {
     for (let i = 0; i < 25; i++) await cycle();
-    let requests = 25;
     while (process.connected) {
       if (group !== "base") {
-        await session.prompt("/pace stats");
-        assert.ok(ui.notice.includes(`last ${Math.min(requests, 256)} of ${requests} requests`));
+        await session.prompt("/pace");
+        assert.ok(ui.notice.includes(`Output: ${50 + slot} ·`));
         assert.deepEqual(errors, []);
       }
       global.gc?.();
@@ -45,7 +44,6 @@ async function worker(group: string, slot: number) {
       if (!seconds) break;
       for (let i = 0; i < seconds * 4; i++) {
         await cycle();
-        requests++;
         await sleep(250);
       }
     }

@@ -26,7 +26,8 @@ if (process.env.GITHUB_REF_TYPE === "tag") assert.equal(process.env.GITHUB_REF_N
 for (const file of ["README.md", "README.zh-CN.md"]) {
   const readme = readFileSync(file, "utf8");
   assert.ok(readme.includes("pi install git:github.com/FuqingZh/pi-pace"));
-  assert.ok(readme.includes("/pace stats"));
+  assert.ok(readme.includes("pi install npm:pi-pace"));
+  assert.ok(readme.includes("/pace standard default"));
   assert.doesNotMatch(readme, /(?:install|remove|-e) npm:pi-speed/);
 }
 const box = sandbox();
@@ -49,11 +50,14 @@ try {
   const { session, ui, errors, close } = await openSession({ extensionPath: join(installed, "index.ts") });
   try {
     assert.deepEqual(session.extensionRunner.getRegisteredCommands().map(c => c.name), ["pace"]);
-    await session.prompt("/pace fast default model");
+    await session.prompt("/pace fast default");
     await session.reload();
     assert.equal(ui.status, "⚡··· t/s");
-    await session.prompt("/pace stats");
-    assert.match(ui.notice, /No requests/);
+    await session.prompt("/pace standard default");
+    assert.equal(ui.status, "··· t/s");
+    await session.reload();
+    await session.prompt("/pace");
+    assert.match(ui.notice, /^Pace: standard · display on/m);
     assert.deepEqual(errors, []);
   } finally {
     await close();

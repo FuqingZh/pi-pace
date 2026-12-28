@@ -8,6 +8,12 @@ Standard means this extension adds nothing. It does not remove another client's 
 
 If a selection is unavailable, reject it without changing the previous choice. If the active mode loses eligibility, return to Standard. Automatically substituting another paid tier or retrying a rejected request at a different price would spend quota without a new decision.
 
+## One saved tier
+
+A saved Standard choice should stop Pi Pace from requesting acceleration in the current session and on the next start. Provider and model exceptions made that promise impossible: a more specific Fast rule could survive the change. Clearing all exceptions instead could erase a deliberate Standard restriction the next time the user enables Fast. Use one saved tier and allow temporary session choices. Reject configurations with unknown fields as a whole rather than silently dropping a possible restriction.
+
+Reconsider scoped preferences only if recurring workflows require different tiers automatically and users can reliably predict and revoke paid choices across models.
+
 ## Three different claims
 
 - The bolt indicates the selected mode. Changing it cannot affect an in-flight request.

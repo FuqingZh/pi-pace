@@ -2,6 +2,12 @@
 
 This project follows [Semantic Versioning](https://semver.org/). Before 1.0, breaking changes bump the minor version.
 
+## 0.4.0 - Unreleased
+
+- **Breaking:** `/pace` now accepts only `standard`, `fast`, `ultrafast`, `show` and `hide`, each with an optional `default`. Remove model and provider rules and `inherit`. A session that loses eligibility stays on Standard until another selection or reload.
+- **Breaking:** read only `pace.json`, with optional `defaultMode` and `show`. Unknown fields invalidate the entire file to prevent accidentally enabling paid processing. Fix the file or replace its contents with `{}` before saving. No automatic migration from `speed.json`.
+- Remove `/pace stats`, request history and price multipliers. Keep the live meter, the latest response's timings, token counts, throughput, tier reports and cost warnings.
+
 ## 0.3.0 - 2026-12-28
 
 First release as Pi Pace (formerly pi-speed) and first publication on npm as `pi-pace`.

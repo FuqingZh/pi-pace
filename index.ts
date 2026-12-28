@@ -3,16 +3,13 @@ import { Meter } from "./src/metrics.ts";
 import { candidateSnapshot, type Snapshot } from "./src/usage.ts";
 import type { Mode } from "./src/models.ts";
 import { anthropicSpeed, decide, record, reportedTier, rewrite, type Decision, type Tier } from "./src/processing.ts";
-import { defaults, keyFor, loadConfig, saveDefault, type Change, type Config } from "./src/settings.ts";
+import { loadDefaults, saveDefault } from "./src/settings.ts";
 import { completions, help, parseAction } from "./src/commands.ts";
-import { priceReference } from "./src/prices.ts";
-import { SessionStats } from "./src/stats.ts";
 
 interface Sample {
   meter: Meter;
   model: string;
   requested: Mode;
-  price?: number;
   api?: string;
   responseId?: string;
   supersededId?: string;
@@ -24,9 +21,6 @@ interface Sample {
 }
 
 interface State {
-  config: Config;
-  override?: Mode;
-  stats: SessionStats;
   mode: Mode;
   show: boolean;
   last?: string;
@@ -63,7 +57,6 @@ function validate(ctx: ExtensionContext, state: State): Decision {
   const decision = eligibility(ctx, state.mode);
   if (state.mode !== "standard" && "reason" in decision) {
     state.mode = "standard";
-    if (state.override) state.override = "standard";
     if (ctx.hasUI) ctx.ui.notify("Pace reset to standard: " + decision.reason, "warning");
   }
   return decision;
@@ -133,13 +126,10 @@ function selection({ mode, show }: Pick<State, "mode" | "show">) {
 
 function details(ctx: ExtensionContext, state: State): string {
   const lines = ["Pace: " + selection(state)];
-  const config = loadConfig(getAgentDir());
-  const saved = config && defaults(config, ctx.model);
-  if (!saved) lines.push("Default: unavailable (check pace.json or legacy speed.json)");
+  const saved = loadDefaults(getAgentDir());
+  if (!saved) lines.push("Default: unavailable (check pace.json)");
   else if (saved.mode !== state.mode || saved.show !== state.show) lines.push("Default: " + selection(saved));
   lines.push("Selected: " + (ctx.model ? ctx.model.provider + "/" + ctx.model.id : "none"));
-  if (saved && saved.source !== "global") lines.push("Default scope: " + saved.source);
-  if (state.override) lines.push("Session override: " + state.override);
   const sample = state.sample;
   if (!sample) return [...lines, "No response measured yet."].join("\n");
   const m = sample.meter;
@@ -152,7 +142,6 @@ function details(ctx: ExtensionContext, state: State): string {
   return [...lines,
     "Last request: " + sample.model,
     "Requested: " + sample.requested,
-    ...(sample.price ? ["API price reference: " + sample.price + "× text input/output (not billing)"] : []),
     "Injected: " + (sample.injected ?? "none") + (sample.skipped ? " (" + sample.skipped + ")" : ""),
     "Reported service tier: " + (sample.reported ?? "unknown") + note,
     "First delta: " + ms(m.firstDeltaMs) + " · first text: " + ms(m.firstTextMs),
@@ -177,67 +166,33 @@ function setDisplay(ctx: ExtensionContext, state: State, show: boolean, persist:
   ctx.ui.notify(label + (show ? "on" : "off"), "info");
 }
 
-function applyMode(ctx: ExtensionContext, state: State, change?: Change) {
-  const rule = defaults(state.config, ctx.model);
-  state.mode = state.override ?? rule.mode;
-  validate(ctx, state);
-  render(ctx, state);
-  const paid = state.mode !== "standard";
-  const active = paid ? state.mode + " requested" : "standard (no tier override)";
-  if (!change) {
-    const warning = paid ? ". May increase cost or quota usage." : "";
-    return ctx.ui.notify("Pace: " + active + warning, paid ? "warning" : "info");
-  }
-  const scope = "scope" in change ? change.key : "global";
-  const saved = "scope" in change ? change.mode : "defaultMode" in change ? change.defaultMode : "standard";
-  const risk = paid || saved === "fast" || saved === "ultrafast";
-  const warning = risk ? " May increase cost or quota usage." : "";
-  ctx.ui.notify("Default (" + scope + "): " + saved + " across projects. Current: " + active +
-    " (" + rule.source + ")." + warning, risk ? "warning" : "info");
-}
-
 async function runCommand(args: string, ctx: ExtensionContext, state: State) {
   if (!args.trim()) return ctx.ui.notify(details(ctx, state), "info");
-  if (args.trim().toLowerCase() === "stats") return ctx.ui.notify(state.stats.report(), "info");
   const parsed = parseAction(args);
   if (!parsed) return ctx.ui.notify(help, "warning");
-  let change: Change | undefined;
-  if ("show" in parsed) {
-    if (parsed.persist) change = { show: parsed.show };
-  } else {
-    const { action, scope } = parsed;
-    if (action === "fast" || action === "ultrafast") {
-      const decision = eligibility(ctx, action);
-      if ("reason" in decision) return ctx.ui.notify(decision.reason + "; mode unchanged", "warning");
-    }
-    if (scope) {
-      if (!ctx.model) return ctx.ui.notify("Select a model first; no changes", "warning");
-      change = { scope, key: keyFor(ctx.model, scope), mode: action };
-    } else if (parsed.persist && action !== "inherit") change = { defaultMode: action };
+  const { change, persist } = parsed;
+  if ("defaultMode" in change && change.defaultMode !== "standard") {
+    const decision = eligibility(ctx, change.defaultMode);
+    if ("reason" in decision) return ctx.ui.notify(decision.reason + "; mode unchanged", "warning");
   }
-  if (change) {
-    const error = await saveDefault(getAgentDir(), change, state.config);
+  if (persist) {
+    const error = await saveDefault(getAgentDir(), change);
     if (error) return ctx.ui.notify("No changes: " + error, "error");
   }
-  if ("show" in parsed) return setDisplay(ctx, state, parsed.show, parsed.persist);
-  state.override = parsed.persist || parsed.action === "inherit" ? undefined : parsed.action;
-  applyMode(ctx, state, change);
+  if ("show" in change) return setDisplay(ctx, state, change.show, persist);
+  state.mode = change.defaultMode;
+  render(ctx, state);
+  const paid = state.mode !== "standard";
+  const label = persist ? "Default across projects: " : "Pace: ";
+  const active = paid ? state.mode + " requested. May increase cost or quota usage." : "standard (no tier override)";
+  ctx.ui.notify(label + active, paid ? "warning" : "info");
 }
 
 function newState(ctx: ExtensionContext): State {
-  const config = loadConfig(getAgentDir()) ?? {};
-  return { config, ...defaults(config, ctx.model), stats: new SessionStats() };
-}
-
-function archive(state: State) {
-  const sample = state.sample;
-  if (!sample) return;
-  state.stats.add(sample.model, sample.skipped ? "skipped" : sample.requested, sample.meter);
-}
-
-function discard(state: State) {
-  if (state.sample && !state.sample.meter.finished) archive(state);
-  state.sample = undefined;
+  const saved = loadDefaults(getAgentDir());
+  if (saved) return saved;
+  if (ctx.hasUI) ctx.ui.notify("Cannot load pace.json. Using Standard with display on. Check the file before saving.", "warning");
+  return { mode: "standard", show: true };
 }
 
 export default function pace(pi: ExtensionAPI): void {
@@ -267,8 +222,7 @@ export default function pace(pi: ExtensionAPI): void {
 
   pi.on("model_select", (_, ctx) => {
     const state = stateFor(ctx);
-    discard(state);
-    state.mode = state.override ?? defaults(state.config, ctx.model).mode;
+    state.sample = undefined;
     validate(ctx, state);
     render(ctx, state);
   });
@@ -290,13 +244,11 @@ export default function pace(pi: ExtensionAPI): void {
       model: ctx.model ? ctx.model.provider + "/" + ctx.model.id : "unknown",
     };
     stopScan(state);
-    discard(state);
     state.sample = sample;
     if ("tier" in decision && ctx.model) {
       const result = rewrite(payload, ctx.model.id, decision.tier);
       if ("payload" in result) {
         sample.injected = decision.tier;
-        sample.price = priceReference(ctx.model.id, decision.tier, usingOAuth(ctx) !== false);
         render(ctx, state);
         return result.payload;
       }
@@ -363,7 +315,7 @@ export default function pace(pi: ExtensionAPI): void {
     // A cancelled turn may end without a matching assistant message.
     const state = stateFor(ctx);
     if (!state.sample || state.sample.meter.finished) return;
-    discard(state);
+    state.sample = undefined;
     render(ctx, state);
   });
 
@@ -375,7 +327,6 @@ export default function pace(pi: ExtensionAPI): void {
     if (sample.meter.finished || !matchesResponse(sample, message.responseId)) return;
     sample.pending = undefined;
     sample.meter.finish(message, performance.now());
-    archive(state);
     render(ctx, state);
   });
 }

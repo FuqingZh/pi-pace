@@ -4,7 +4,7 @@
 
 **Set the pace. See the speed.**
 
-在 Pi 原生底栏查看模型生成正文和工具参数的速度。用 `/pace` 选择处理档位，或用 `/pace stats` 对比本会话中不同模型和档位的表现。默认只测速，不请求加速。
+在 Pi 原生底栏查看正文和工具参数的生成速度。用 `/pace` 选择处理档位、查看最近一次请求。默认只测速，不请求加速。
 
 ```text
 ··· t/s           Standard
@@ -27,8 +27,6 @@
 
 已有会话执行 `/reload`。Pi Web 使用同一 Agent 目录时，新建会话即可加载。初始读数未出现时执行 `/pace show`。卸载固定版本时，`pi remove` 后要带上安装时的版本号。
 
-**从旧版升级：** 先用 `pi list` 找到原安装来源，执行 `pi remove` 加原来源（含版本号），再安装新版。0.3 起只注册 `/pace`，不再提供 `/speed`。npm 上的 `pi-speed` 是另一个项目，请勿按旧版压缩包内的 npm 说明安装。
-
 ## 命令
 
 | 命令 | 作用 |
@@ -37,10 +35,12 @@
 | `/pace fast` · `/pace ultrafast` | 临时请求加速，受模型和认证方式限制。 |
 | `/pace standard` | 本会话不再注入档位，不清除其他来源的设置。 |
 | `/pace show` · `/pace hide` | 显示或隐藏测速，不改变档位。 |
-| `/pace inherit` | 取消临时档位，重新使用当前模型的默认值。 |
-| `/pace stats` | 按模型和请求档位对比近期响应，不调用模型。 |
 
-在档位或显示命令后加 `default` 可跨项目保存。只想给当前模型开启 Fast，用 `/pace fast default model`。
+默认只改变当前会话。在任一子命令后加 `default`，即可立即生效并跨项目保存。例如：
+
+- `/pace standard default`：现在和以后都不请求加速。
+- `/pace fast`：只在这次会话临时加速。
+- `/pace hide default`：记住隐藏底栏测速的选择，不改变档位。
 
 **Fast 和 Ultrafast 可能增加费用或订阅额度消耗。** 切档从下一次请求生效，不改变推理强度。选择不支持的档位时保留原选择。如果当前加速档失去资格，扩展会重置到 Standard，不会改用另一付费档。
 
@@ -77,39 +77,22 @@
 
 `Ø` 使用最终输出量（可能含推理和工具参数）除以完整响应时长，包含首段等待。缺少 SDK 时长时用本地计时。错误、中止、待处理、延后返回或缺少有效最终用量时恢复静态三点。
 
-## 如何比较速度
-
-- `/pace` 的正文时长只累加每段正文首块到末块之间的时间。正文速率用对应的可见增量估算，排除每段首块、工具参数和推理。样本不足 500 ms、正文未完整监测或响应未完成时显示 `n/a`。完整响应均速另见 `Ø`。
-- `/pace stats` 只在内存中记录最近 256 次已结束或被替换的请求，重载即清空。不保存正文或工具参数。显示首次正文延迟中位数和 P95、有效均速的中位数和最高值，以及各组有效均速样本数/请求数。用量只汇总已收到的数据，推理不重复加总。被跳过的注入单独分组。这不是同一任务的受控测速。
-- 部分直连 API Key 请求会显示参考倍率，来自 2026-12-28 的 [models.dev](https://models.dev/) 文本输入和输出单价。仅在两者倍率一致时列出，未计缓存、优惠和订阅额度。不改写 Pi 费用，也不代表实际账单。
+`/pace` 还会显示正文速率。它只累加各段正文首块到末块之间的时长，用对应的可见增量估算，排除每段首块、工具参数和推理。正文不足 500 ms、采样不完整或响应未完成时显示 `n/a`。
 
 ## 保存默认值
 
-优先级：**会话临时档位 > 具体模型 > Provider > 全局 > Standard**。每次显式保存档位或删除规则都会取消临时档位，按优先级重新选择。更具体的规则仍然有效；删除规则可能重新启用上层的付费档。
+Pi CLI 输入 `/pace fast d` 后按 Tab 补全；Pi Web 可直接输入完整命令。档位和显示偏好分别保存。同一 Agent 目录的其他会话在启动或 `/reload` 时读取设置，不实时同步。切换模型会保留当前档位；一旦因不符合条件回到 Standard，切回原模型也不会自动恢复加速。
 
-| 示例 | 作用 |
-| --- | --- |
-| `/pace standard default` | 全局默认使用 Standard。 |
-| `/pace fast default provider` | 为当前 Provider 默认请求 Fast。 |
-| `/pace standard default model` | 仅当前模型例外。 |
-| `/pace inherit default model` | 删除模型规则，恢复继承。 |
-| `/pace inherit default provider` | 删除 Provider 规则，保留模型规则。 |
-| `/pace hide default` · `/pace show default` | 单独保存全局显示偏好。 |
-
-三个档位都支持 `default`、`default provider` 和 `default model`。Pi CLI 输入 `/pace fast d` 或 `/pace fast default m` 后按 Tab 补全；Pi Web 可直接输入完整命令。临时档位跨模型保留，失去资格时回到 Standard；执行 `/pace inherit` 恢复默认策略。
-
-默认文件为 `~/.pi/agent/extensions/pace.json`，自定义目录为 `$PI_CODING_AGENT_DIR/extensions/pace.json`。示例（会为符合条件的其他 OpenAI 模型开启 Fast）：
+设置保存在 `~/.pi/agent/extensions/pace.json`，自定义目录为 `$PI_CODING_AGENT_DIR/extensions/pace.json`。只支持下面两个可选字段，示例即初始值：
 
 ```json
 {
   "defaultMode": "standard",
-  "show": true,
-  "providers": { "openai": "fast" },
-  "models": { "openai/gpt-6.3-astra": "standard" }
+  "show": true
 }
 ```
 
-只有新文件不存在时，才读取同目录旧版 `speed.json` 的 `defaultMode` 和 `show`。首次保存写入新文件，旧文件不动。要清空规则且避免重新启用旧设置，请将新文件内容设为 `{}`。同一 Agent 目录的会话在启动或 `/reload` 时加载默认值，不主动同步。保存失败不改变当前选择；损坏的配置和符号链接不会被覆盖。
+`defaultMode` 可选 `standard`、`fast` 或 `ultrafast`。有未知字段或值不合法时，整份配置不生效，启动时使用 Standard 并显示测速。请修正文件，或将内容改为 `{}` 后执行 `/reload`。扩展不会覆盖无效配置或替换符号链接。保存失败不改变当前选择。
 
 ## 开发
 

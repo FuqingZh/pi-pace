@@ -1,20 +1,12 @@
 // Maintenance only. Nothing in the installed extension imports this script.
 import { readFileSync } from "node:fs";
 import { capabilities } from "../src/models.ts";
-import { referencePrices } from "../src/prices.ts";
 import { sandbox } from "../tests/sandbox.ts";
 
-type Cost = { input?: number; output?: number };
-type Remote = { cost?: Cost; experimental?: { modes?: Partial<Record<"fast" | "ultrafast", { cost?: Cost }>> } };
+type Remote = { experimental?: { modes?: Partial<Record<"fast" | "ultrafast", unknown>> } };
 type Catalog = Record<string, { models: Record<string, Remote> }>;
 const providers = ["openai", "anthropic"] as const;
 const tiers = ["fast", "ultrafast"] as const;
-
-function ratio(base?: Cost, tier?: Cost) {
-  if (!base?.input || !base.output || !tier?.input || !tier.output) return;
-  const factor = tier.input / base.input;
-  if (factor === tier.output / base.output) return factor;
-}
 
 async function review() {
   const response = await fetch("https://models.dev/api.json", { signal: AbortSignal.timeout(15000) });
@@ -38,14 +30,9 @@ async function review() {
           const key = `${provider}/${id}`;
           if (sdk.has(id) !== !!local) changes.push(`${key} ${local ? "not in Pi" : "Pi model outside allowlist"}`);
           for (const tier of tiers) {
-            const model = remote[id];
-            const entry = model?.experimental?.modes?.[tier];
+            const entry = remote[id]?.experimental?.modes?.[tier];
             const supported = tier === "fast" ? !!local : local === tier;
             if (supported !== !!entry) changes.push(`${key} ${tier}: ${entry ? "catalog only" : "local only"}`);
-            if (!supported) continue;
-            const current = ratio(model?.cost, entry?.cost);
-            const price = referencePrices.get(id)?.[tier];
-            if (price !== current) changes.push(`${key} ${tier} price: ${price ?? "unknown"} -> ${current ?? "unknown"}`);
           }
         }
       }

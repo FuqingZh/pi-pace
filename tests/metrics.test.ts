@@ -2,6 +2,28 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { Meter, textUnits } from "../src/metrics.ts";
 
+test("estimated text rate excludes each first chunk, tools, hidden reasoning and inter-block waits", () => {
+  const m = new Meter(0);
+  m.delta("thinking_delta", "private", 50);
+  m.delta("text_delta", "first", 200);
+  m.delta("text_delta", "a".repeat(50), 700);
+  m.delta("toolcall_delta", "a".repeat(400), 1000);
+  m.delta("toolcall_delta", "b".repeat(500), 2100);
+  m.delta("text_delta", "new", 4000, true, 2);
+  m.delta("text_delta", "b".repeat(50), 4500, true, 2);
+  m.finish({ stopReason: "stop", usage: { output: 400, reasoning: 100 } }, 5000);
+  assert.equal(m.textMs, 1000);
+  assert.equal(m.textRate?.toFixed(1), "28.0");
+  assert.equal(m.average, 80);
+  for (const [duration, visible] of [[100, true], [700, false]] as const) {
+    const short = new Meter(0);
+    short.delta("text_delta", "first", 0);
+    short.delta("text_delta", "more", duration, visible);
+    short.finish({ stopReason: "stop", usage: { output: 45 } }, 1200);
+    assert.equal(short.textRate, undefined);
+  }
+});
+
 test("exclude initial burst; use elapsed interval and EMA, not event count", () => {
   const m = new Meter(10);
   m.delta("text_delta", "x".repeat(10000), 100);

@@ -2,9 +2,9 @@
 
 ## Model review
 
-`npm run check:models` compares Pi's bundled OpenAI and Anthropic models, the `experimental.modes` entries from [models.dev](https://models.dev/api.json), and the local capability and price tables. The scheduled job uses the latest SDK and reports additions and removals relative to [the reviewed differences](../scripts/reviewed-models.txt). A changed list fails the job for manual review. No model is called, and the extension never fetches this catalog.
+`npm run check:models` compares Pi's bundled OpenAI and Anthropic models, the `experimental.modes` entries from [models.dev](https://models.dev/api.json), and the local capability list. The scheduled job uses the latest SDK and reports additions and removals relative to [the reviewed differences](../scripts/reviewed-models.txt). A changed list fails the job for manual review. No model is called, and the extension never fetches this catalog.
 
-The catalog includes routes with different authentication and billing semantics. Treat a new entry as a lead, not permission to send a paid tier. Check the provider documentation, Pi adapter and tests before changing `src/models.ts` or `src/processing.ts`. `src/prices.ts` contains only reviewed text input/output ratios that agree, not cache or subscription rates. Review the diff before accepting a new baseline:
+The catalog includes routes with different authentication and billing semantics. Treat a new entry as a lead, not permission to send a paid tier. Check the provider documentation, Pi adapter and tests before changing `src/models.ts` or `src/processing.ts`. Review the diff before accepting a new baseline:
 
 ```sh
 node scripts/check-models.ts --snapshot > .git/pace-catalog-review.txt

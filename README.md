@@ -4,7 +4,7 @@
 
 **Set the pace. See the speed.**
 
-See how fast Pi generates text and tool arguments in its native footer. Choose a processing tier with `/pace` or compare models and tiers with `/pace stats`. By default, only the meter is on.
+See how fast Pi generates text and tool arguments in the native footer. Use `/pace` to choose a processing tier or inspect the latest request. Acceleration is off by default.
 
 ```text
 ··· t/s           Standard
@@ -27,8 +27,6 @@ See how fast Pi generates text and tool arguments in its native footer. Choose a
 
 Run `/reload` in an existing session. In Pi Web, use the same agent directory and start a new session. If the initial reading is missing, run `/pace show`. To remove a pinned version, include the original version or tag in `pi remove`.
 
-**Upgrading:** look up the old source with `pi list`, then run `pi remove` with that exact source (including any pin) before installing. Since 0.3 the only command is `/pace`, with no `/speed` alias. The npm package `pi-speed` is unrelated. Ignore the npm instructions in older archives.
-
 ## Commands
 
 | Command | Effect |
@@ -37,10 +35,12 @@ Run `/reload` in an existing session. In Pi Web, use the same agent directory an
 | `/pace fast` · `/pace ultrafast` | Temporarily request acceleration where eligible. |
 | `/pace standard` | Stop injecting a tier without removing settings from other sources. |
 | `/pace show` · `/pace hide` | Show or hide the meter without changing the tier. |
-| `/pace inherit` | Drop the temporary tier and follow the current model's default. |
-| `/pace stats` | Compare recent responses by model and requested mode without calling a model. |
 
-Append `default` to a tier or display command to save it across projects. To save Fast for just this model, use `/pace fast default model`.
+Changes apply only to this session unless you append `default`. This applies the choice now and saves it across projects. For example:
+
+- `/pace standard default` stops requesting acceleration now and in future sessions.
+- `/pace fast` requests Fast just for this session.
+- `/pace hide default` keeps the meter hidden without changing the tier.
 
 **Fast and Ultrafast can cost more or consume more subscription quota.** Changes apply to subsequent requests, not the one in flight. The extension never lowers reasoning effort. An unsupported selection leaves the previous mode in place. If that mode becomes ineligible, Pi Pace returns to Standard instead of choosing another paid tier.
 
@@ -77,39 +77,22 @@ Live estimates skip the first chunk of each content block, sample at intervals o
 
 `Ø` uses the final output count (which may include reasoning and tool arguments) divided by the whole response duration, including initial latency. Local elapsed time is used if Pi provides no duration. Errors, aborts, pending or deferred messages and missing final data return to static dots.
 
-## Comparing speeds
-
-- In `/pace`, text span sums first-to-last chunk intervals within each text block. Text rate estimates the matching deltas, excluding each first chunk, reasoning and tool arguments. It is `n/a` for less than 500 ms of text, incomplete sampling or unfinished responses. Compare it with the all-output average (`Ø`).
-- `/pace stats` keeps the last 256 ended or superseded attempts in memory until reload, without content or tool arguments. It shows median and P95 first-text latency, median and peak response averages, and valid averages/requests per group. Usage totals include reported counts only; reasoning is not added twice. Skipped injections are grouped separately. Different workloads are not a controlled benchmark.
-- Selected direct API-key requests show a text price reference from [models.dev](https://models.dev/) on 2026-12-28 when input and output ratios agree. This excludes cache prices, discounts and subscription quotas. It neither changes Pi's cost records nor predicts the bill.
+`/pace` also shows a text rate. It sums first-to-last chunk intervals within each text block and estimates the matching deltas, excluding each first chunk, reasoning and tool arguments. It shows `n/a` for less than 500 ms of text, incomplete sampling or unfinished responses.
 
 ## Saved defaults
 
-Precedence: **temporary session tier > model > provider > global > Standard**. Saving a tier or deleting a rule clears the temporary tier and reapplies precedence. A more specific rule still wins. Removing a rule can expose a paid parent default.
+In Pi CLI, type `/pace fast d` and press Tab. In Pi Web, type the full command. Tier and visibility are saved separately. Other sessions sharing the same agent directory read defaults on start or `/reload`, not live. Switching models keeps the current tier while eligible. After a fallback to Standard, switching back does not automatically restore acceleration.
 
-| Example | Effect |
-| --- | --- |
-| `/pace standard default` | Set the global default to Standard. |
-| `/pace fast default provider` | Request Fast by default for this provider. |
-| `/pace standard default model` | Make an exception for just this model. |
-| `/pace inherit default model` | Remove this model's rule. |
-| `/pace inherit default provider` | Remove this provider's rule without deleting model rules. |
-| `/pace hide default` · `/pace show default` | Save global visibility separately. |
-
-All three tiers accept `default`, `default provider` or `default model`. In Pi CLI type `/pace fast d` or `/pace fast default m` and press Tab. In Pi Web type the full command. A temporary tier follows model changes until ineligible, then resets to Standard. Use `/pace inherit` to follow defaults again.
-
-Settings live in `~/.pi/agent/extensions/pace.json` or `$PI_CODING_AGENT_DIR/extensions/pace.json`. Example (enables Fast for other eligible OpenAI models):
+Settings live in `~/.pi/agent/extensions/pace.json` or `$PI_CODING_AGENT_DIR/extensions/pace.json`. These are the only two fields, both optional, shown with their initial values:
 
 ```json
 {
   "defaultMode": "standard",
-  "show": true,
-  "providers": { "openai": "fast" },
-  "models": { "openai/gpt-6.3-astra": "standard" }
+  "show": true
 }
 ```
 
-Only when the new file is absent does Pi Pace read `defaultMode` and `show` from the old `speed.json` beside it. The first save creates the new file and leaves the old one untouched. Use `{}` rather than deleting the new file to reset without restoring legacy preferences. Sessions sharing an agent directory load defaults on start or `/reload`, not on live updates. Failed saves leave the selection unchanged. Invalid settings and symlinks are not overwritten.
+`defaultMode` accepts `standard`, `fast` or `ultrafast`. Unknown fields or invalid values invalidate the entire file. Pi Pace starts on Standard with the meter visible. Fix the file or replace its contents with `{}`, then run `/reload`. Pi Pace won't overwrite invalid settings or replace symlinks. A failed save leaves the current selection unchanged.
 
 ## Development
 

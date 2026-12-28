@@ -11,10 +11,10 @@ test("Pi completes the full argument prefix without consuming Enter on exact mat
   t.after(close);
   const complete = session.extensionRunner.getCommand("pace")?.getArgumentCompletions;
   assert.ok(complete);
-  const names = ["standard", "fast", "ultrafast", "show", "hide", "inherit", "stats"];
+  const names = ["standard", "fast", "ultrafast", "show", "hide"];
   assert.deepEqual((await complete(""))?.map(item => item.value), names);
   assert.deepEqual(await complete("hi"), [{ value: "hide", label: "hide", description: "Hide throughput" }]);
-  for (const name of names.slice(0, 5)) {
+  for (const name of names) {
     assert.equal(await complete(name), null);
     assert.equal(await complete(name + " default"), null);
     for (const prefix of [name + " ", name + " d", name + "  def"]) {
@@ -22,7 +22,8 @@ test("Pi completes the full argument prefix without consuming Enter on exact mat
         description: "Save as default for new sessions" }]);
     }
   }
-  for (const invalid of ["unknown d", "fast x", "fast default d", "default", "constructor d"]) {
+  for (const invalid of ["unknown d", "fast x", "fast default d", "fast default ", "fast default m",
+    "standard default p", "stats", "inherit ", "default", "constructor d"]) {
     assert.equal(await complete(invalid), null);
   }
 });
@@ -75,12 +76,17 @@ test("Ultrafast requires an eligible route even when saving and survives an inel
   const model = eligible.id;
   assert.deepEqual(await session.extensionRunner.emitBeforeProviderRequest({ model }), { model, service_tier: "ultrafast" });
   await session.setModel(other);
+  assert.equal(ui.status, "··· t/s");
+  await session.setModel(eligible);
+  assert.equal(ui.status, "··· t/s");
+  await session.setModel(other);
   await session.reload();
   assert.equal(ui.status, "··· t/s");
   await session.prompt("/pace");
   assert.match(ui.notice, /^Default: ultrafast · display on$/m);
   assert.equal(JSON.parse(readFileSync(path, "utf8")).defaultMode, "ultrafast");
   await session.setModel(eligible);
+  assert.equal(ui.status, "··· t/s");
   await session.reload();
   assert.equal(ui.status, "⚡⚡··· t/s");
   assert.deepEqual(errors, []);
@@ -90,7 +96,8 @@ test("bad arguments, unsupported tiers and failed saves change neither defaults 
   const { session, ui, close, errors } = await openSession({ oauth: true });
   t.after(close);
   const file = join(process.env.PI_CODING_AGENT_DIR!, "extensions", "pace.json");
-  for (const args of ["default fast", "fast def", "fast default extra", "hide default default", "show now", "unknown default"]) {
+  for (const args of ["default fast", "fast def", "fast default extra", "hide default default", "show now", "unknown default",
+    "inherit", "inherit default provider", "stats", "fast default model", "fast default provider"]) {
     await session.prompt("/pace " + args);
     assert.match(ui.notice, /^\/pace .*default/);
   }
@@ -117,15 +124,76 @@ test("bad arguments, unsupported tiers and failed saves change neither defaults 
   assert.deepEqual(errors, []);
 });
 
+test("unknown fields reject the entire file, even when it contains a valid paid default", async t => {
+  const { session, ui, close, errors } = await openSession();
+  t.after(close);
+  const file = join(process.env.PI_CODING_AGENT_DIR!, "extensions", "pace.json");
+  const model = session.model!.id;
+  for (const field of ["providers", "models", "future", "__proto__"]) {
+    const data = JSON.stringify({ defaultMode: "fast", show: false, [field]: { openai: "standard" } });
+    writeFileSync(file, data);
+    await session.reload();
+    assert.equal(ui.status, "··· t/s");
+    assert.match(ui.notice, /Cannot load pace.json/);
+    await session.prompt("/pace");
+    assert.match(ui.notice, /Default: unavailable/);
+    await session.prompt("/pace fast default");
+    assert.match(ui.notice, /invalid pace.json/);
+    assert.equal(ui.status, "··· t/s");
+    assert.equal(readFileSync(file, "utf8"), data);
+    assert.equal(existsSync(file + ".tmp"), false);
+    assert.deepEqual(await session.extensionRunner.emitBeforeProviderRequest({ model }), { model });
+  }
+  assert.deepEqual(errors, []);
+});
+
+test("only pace.json supplies defaults; saving never imports other preferences", async t => {
+  const { session, ui, close } = await openSession();
+  t.after(close);
+  const dir = join(process.env.PI_CODING_AGENT_DIR!, "extensions");
+  const other = join(dir, "speed.json");
+  const data = '{"defaultMode":"fast","show":false}';
+  writeFileSync(other, data);
+  await session.reload();
+  assert.equal(ui.status, "··· t/s");
+  assert.equal(existsSync(join(dir, "pace.json")), false);
+  await session.prompt("/pace show default");
+  assert.deepEqual(JSON.parse(readFileSync(join(dir, "pace.json"), "utf8")), { show: true });
+  assert.equal(readFileSync(other, "utf8"), data);
+});
+
+test("temporary choices survive eligible switches; Standard persists across models and reloads", async t => {
+  const { session, ui, runtime, close, errors } = await openSession({ config: '{"defaultMode":"fast"}' });
+  t.after(close);
+  const initial = session.model!;
+  const other = runtime.getModel("openai", "gpt-6.2-astra")!;
+  await session.prompt("/pace standard");
+  await session.setModel(other);
+  assert.equal(ui.status, "··· t/s");
+  await session.reload();
+  assert.equal(ui.status, "⚡··· t/s");
+  await session.prompt("/pace standard default");
+  await session.setModel(initial);
+  assert.equal(ui.status, "··· t/s");
+  await session.prompt("/pace fast");
+  await session.setModel(other);
+  assert.equal(ui.status, "⚡··· t/s");
+  await session.reload();
+  assert.equal(ui.status, "··· t/s");
+  const model = other.id;
+  assert.deepEqual(await session.extensionRunner.emitBeforeProviderRequest({ model }), { model });
+  assert.deepEqual(errors, []);
+});
+
 test("saves merge the latest file without applying another session's choices", async t => {
   const { session, ui, close } = await openSession();
   t.after(close);
   const dir = process.env.PI_CODING_AGENT_DIR!;
   const file = join(dir, "extensions", "pace.json");
-  writeFileSync(file, '{"future":{"custom":42},"show":false}');
+  writeFileSync(file, '{"show":false}');
   await session.prompt("/pace fast default");
   assert.equal(ui.status, "⚡··· t/s");
-  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { future: { custom: 42 }, show: false, defaultMode: "fast" });
+  assert.deepEqual(JSON.parse(readFileSync(file, "utf8")), { show: false, defaultMode: "fast" });
   await session.prompt("/pace");
   assert.match(ui.notice, /^Default: fast · display off$/m);
   assert.equal(await saveDefault(dir, { defaultMode: "standard" }), undefined);

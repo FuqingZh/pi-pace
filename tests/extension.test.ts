@@ -209,6 +209,49 @@ test("ChatGPT OAuth asks for priority without claiming the provider granted it",
   assert.deepEqual(errors, []);
 });
 
+test("Claude raw speed belongs to the matched message and never changes SDK cost", async t => {
+  const { session, runtime, ui, close, errors } = await openSession();
+  t.after(close);
+  await runtime.setRuntimeApiKey("anthropic", "offline");
+  const model = runtime.getModel("anthropic", "claude-opus-5")!;
+  await session.setModel(model);
+  await session.prompt("/pace fast");
+  const runner = session.extensionRunner;
+  const emit = (data: unknown) => runner.emit({ type: "provider_stream_event", data,
+    provider: model.provider, model: model.id, api: model.api });
+  const request = () => runner.emitBeforeProviderRequest({ model: model.id });
+  const start = (id: string, speed?: string) => emit({ type: "message_start", message: { id, usage: { speed } } });
+  await request();
+  await start("old", "standard");
+  await request();
+  await start("old", "standard");
+  await start("new", "fast");
+  await start("old", "standard");
+  await session.prompt("/pace");
+  assert.match(ui.notice, /Reported service tier: fast/);
+  const cost = { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, total: 2 };
+  const message = { role: "assistant" as const, content: [], provider: model.provider, model: model.id,
+    api: model.api, responseId: "new", timestamp: 0, durationMs: 2000, stopReason: "stop" as const,
+    usage: { input: 100, output: 80, cacheRead: 0, cacheWrite: 0, totalTokens: 180, cost } };
+  await runner.emitMessageEnd({ type: "message_end", message });
+  await runner.emitMessageEnd({ type: "message_end", message });
+  assert.equal(cost.total, 2);
+  await session.prompt("/pace");
+  assert.match(ui.notice, /Input: 100 · Output: 80/);
+  assert.match(ui.notice, /40\.0 t\/s/);
+  await request();
+  await start("third", "unexpected");
+  await session.prompt("/pace");
+  assert.match(ui.notice, /Reported service tier: unknown/);
+  await emit({ type: "message_delta", usage: { speed: "standard" } });
+  await session.prompt("/pace");
+  assert.match(ui.notice, /Reported service tier: standard/);
+  await session.reload();
+  await session.prompt("/pace");
+  assert.match(ui.notice, /No response measured yet/);
+  assert.deepEqual(errors, []);
+});
+
 test("config loads per session, malformed options fail closed and standard is idempotent", async t => {
   const { session, ui, errors, close } = await openSession({ config: '{"defaultMode":"fast","show":false}' });
   t.after(close);
