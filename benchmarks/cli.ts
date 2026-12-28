@@ -30,7 +30,7 @@ async function run(enabled: boolean) {
       const ms = performance.now() - start;
       assert.ok(reply.success);
       const commands: { name: string; description: string }[] = reply.data.commands;
-      assert.equal(commands.filter(c => c.name === "speed").length, Number(enabled));
+      assert.equal(commands.filter(c => c.name === "pace").length, Number(enabled));
       assert.ok(!commands.some(c => c.name === "fast"));
       let rssKiB: number | undefined;
       if (process.platform === "linux") {

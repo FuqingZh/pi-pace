@@ -31,8 +31,8 @@ test("real SDK: offline wire tier, UI, retries, model changes, reload", async t 
   const { session, ui, errors, runtime, close } = await openSession();
   t.after(close);
   const commands = () => session.extensionRunner.getRegisteredCommands().map(c => c.name);
-  assert.deepEqual(commands(), ["speed"]);
-  const send = (arg: string) => session.prompt("/speed " + arg);
+  assert.deepEqual(commands(), ["pace"]);
+  const send = (arg: string) => session.prompt("/pace " + arg);
   const request = (fields = {}) => session.extensionRunner.emitBeforeProviderRequest({
     model: "gpt-6.3-astra", ...fields,
   });
@@ -77,7 +77,7 @@ test("real SDK: offline wire tier, UI, retries, model changes, reload", async t 
   await send("fast");
   const clears = ui.clears;
   await session.reload();
-  assert.deepEqual(commands(), ["speed"]);
+  assert.deepEqual(commands(), ["pace"]);
   assert.equal(ui.clears, clears + 1);
   assert.deepEqual(await request(), { model: original.id });
   assert.deepEqual(errors, []);
@@ -114,7 +114,7 @@ test("scan advances once per tick and stops across SDK lifecycle events", async 
 
   assertStopped("··· t/s");
   ui.status = ""; // The client connected after session_start.
-  await session.prompt("/speed show");
+  await session.prompt("/pace show");
   assert.equal(ui.status, "··· t/s");
   await request();
   assert.equal(ui.status, "•·· t/s");
@@ -126,9 +126,9 @@ test("scan advances once per tick and stops across SDK lifecycle events", async 
   const writes = ui.writes;
   tick(300);
   assert.equal(ui.writes, writes + 1);
-  await session.prompt("/speed hide");
+  await session.prompt("/pace hide");
   assertStopped("");
-  await session.prompt("/speed show");
+  await session.prompt("/pace show");
   tick(300);
   assert.equal(ui.status, "·•· t/s");
   await delta();
@@ -162,13 +162,13 @@ test("scan advances once per tick and stops across SDK lifecycle events", async 
   await raw("response.completed", "old", "default");
   await end("new");
   assertStopped("Ø 42.0 t/s");
-  await session.prompt("/speed");
+  await session.prompt("/pace");
   assert.match(ui.notice, /Reported service tier: priority/);
   for (const stopReason of ["aborted", "error"] as const) {
     await request();
     await session.extensionRunner.emitMessageEnd({ type: "message_end", message: { ...partial, stopReason } });
     assertStopped("··· t/s");
-    await session.prompt("/speed");
+    await session.prompt("/pace");
     assert.ok(ui.notice.includes("Rate: [" + stopReason + "]"));
   }
   await request();
@@ -192,17 +192,17 @@ test("ChatGPT OAuth asks for priority without claiming the provider granted it",
   });
   const { session, ui, errors, close } = await openSession({ oauth: true });
   t.after(close);
-  await session.prompt("/speed fast");
+  await session.prompt("/pace fast");
   await session.prompt("mock OAuth request");
-  await session.prompt("/speed");
+  await session.prompt("/pace");
   assert.deepEqual(tiers, ["priority"]);
   assert.match(ui.notice, /Reported service tier: default \(OAuth: Fast unverified\)/);
   assert.match(ui.status, /^⚡Ø /);
-  await session.prompt("/speed standard");
-  await session.prompt("/speed");
+  await session.prompt("/pace standard");
+  await session.prompt("/pace");
   assert.match(ui.notice, /OAuth: Fast unverified/);
   await session.prompt("mock standard request");
-  await session.prompt("/speed");
+  await session.prompt("/pace");
   assert.deepEqual(tiers, ["priority", undefined]);
   assert.match(ui.notice, /Reported service tier: default$/m);
   assert.doesNotMatch(ui.notice, /Fast unverified/);
@@ -216,11 +216,11 @@ test("config loads per session, malformed options fail closed and standard is id
   const request = () => session.extensionRunner.emitBeforeProviderRequest({ model });
   assert.deepEqual(await request(), { model, service_tier: "fast" });
   assert.equal(ui.status, "");
-  await session.prompt("/speed standard");
-  await session.prompt("/speed standard");
+  await session.prompt("/pace standard");
+  await session.prompt("/pace standard");
   assert.deepEqual(await request(), { model });
   const { writeFileSync } = await import("node:fs");
-  const file = process.env.PI_CODING_AGENT_DIR + "/extensions/speed.json";
+  const file = process.env.PI_CODING_AGENT_DIR + "/extensions/pace.json";
   for (const invalid of ["{", '{"defaultMode":"fast","show":0}', '{"defaultMode":"FAST"}']) {
     writeFileSync(file, invalid);
     await session.reload();

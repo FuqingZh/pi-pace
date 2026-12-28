@@ -2,7 +2,7 @@
 
 On ChatGPT OAuth, `Injected: priority` and `Reported service tier: default` can both be correct. The first describes a request change. The second is what the provider returned. Neither tells you how much quota the request consumed.
 
-The [tier decision](adr/2026-12-27-request-processing-tiers-conservatively.md) explains the safeguards. Check [model eligibility](../src/models.ts) and the [request policy](../src/processing.ts) for the current implementation. A later extension may change a payload after pi-speed has recorded its injection.
+The [tier decision](adr/2026-12-27-request-processing-tiers-conservatively.md) explains the safeguards. Check [model eligibility](../src/models.ts) and the [request policy](../src/processing.ts) for the current implementation. A later extension may change a payload after Pi Pace has recorded its injection.
 
 ## Which report is authoritative?
 
@@ -11,11 +11,11 @@ The [tier decision](adr/2026-12-27-request-processing-tiers-conservatively.md) e
 | OpenAI Responses, API key | `service_tier: fast` | The [public API guide](https://developers.openai.com/api/docs/guides/fast-mode) describes standard processing as `default` and accepts `fast` and `priority` on supported models. Preserve the actual spelling returned rather than assuming a single value across model generations. |
 | OpenAI Responses, ChatGPT OAuth | `service_tier: priority` | [Third-party login](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) uses the public Responses endpoint. It does not establish that subscription reports have the same meaning as API-key reports. |
 | Legacy OpenAI Codex, OAuth | `service_tier: priority` | An [OpenAI maintainer](https://github.com/openai/codex/issues/14204#issuecomment-4033184620) explained that a final `default` does not mean Codex ignored Fast. This statement concerns the Codex backend, not a guarantee for third-party login. |
-| Anthropic Messages | `speed: fast` with the Fast beta | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/fast-mode) specifies a separate `usage.speed` field. pi-speed does not yet interpret it in streams. |
+| Anthropic Messages | `speed: fast` with the Fast beta | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/fast-mode) specifies a separate `usage.speed` field. Pi Pace reads `message_start.message.usage.speed` and an associated `message_delta.usage.speed` (`fast` or `standard`); a missing or unrecognized field stays `unknown`. |
 
 For Responses, inspect the raw terminal event. If the field is absent the extension reports `unknown`. Pi 1.12.0's [Codex cost handling](https://github.com/earendil-works/pi/blob/v1.12.0/packages/ai/src/api/openai-codex-responses.ts#L663-L671) and [shared response parser](https://github.com/earendil-works/pi/blob/v1.12.0/packages/ai/src/api/openai-responses-shared.ts#L694-L699) can use request-side information. SDK estimates cannot replace a provider report or the [applicable subscription terms](https://learn.chatgpt.com/docs/pricing#speed-multipliers).
 
-Codex [maps Fast to priority](https://github.com/openai/codex/blob/b78f3a1653d39a37b975a8a8c1a0b9e7a6ff1b4e/codex-rs/protocol/src/config_types.rs#L541-L565). Its [model catalog](https://github.com/openai/codex/blob/b78f3a1653d39a37b975a8a8c1a0b9e7a6ff1b4e/codex-rs/models-manager/models.json) describes capabilities, not a speed guarantee. The [routing hint](https://github.com/openai/codex/pull/37345) is backend-specific; pi-speed does not change endpoints or add that header.
+Codex [maps Fast to priority](https://github.com/openai/codex/blob/b78f3a1653d39a37b975a8a8c1a0b9e7a6ff1b4e/codex-rs/protocol/src/config_types.rs#L541-L565). Its [model catalog](https://github.com/openai/codex/blob/b78f3a1653d39a37b975a8a8c1a0b9e7a6ff1b4e/codex-rs/models-manager/models.json) describes capabilities, not a speed guarantee. The [routing hint](https://github.com/openai/codex/pull/37345) is backend-specific; Pi Pace does not change endpoints or add that header.
 
 ## Live comparison: GPT-6.3 Astra
 
@@ -26,7 +26,7 @@ This was one account, one short copying task and one time period. It tested neit
 ### Inputs and checks
 
 - Linux, Node 26.15.1, pi-speed 0.1.0, Pi SDK 1.12.0, `openai/gpt-6.3-astra`, ChatGPT OAuth, High effort, streamed Responses at `https://api.openai.com/v1/responses`.
-- Use Pi's `ModelRuntime.streamSimple()` with the extension's actual `/speed` command and request hook. Give each call only the fixed messages below, no history or tools. Disable prompt cache retention and retries. Space requests by one second. Run Standard, Fast, Fast, Standard twice. This is a fixed crossover order, not a randomized trial.
+- Use Pi's `ModelRuntime.streamSimple()` with the extension's actual `/speed` command (`/pace` since 0.3.0) and request hook. Give each call only the fixed messages below, no history or tools. Disable prompt cache retention and retries. Space requests by one second. Run Standard, Fast, Fast, Standard twice. This is a fixed crossover order, not a randomized trial.
 - Verify the serialized HTTP body before sending: Standard omits `service_tier`; Fast sends `priority`. Check the terminal event independently. All eight succeeded on the first attempt. No request bodies, account identifiers, response IDs or headers are included here.
 - Every response matched the expected sequence after trimming: 639 characters across 319 text deltas, first delta three characters. Each reported 356 input, 0 cached, 323 output and 0 reasoning tokens despite High effort.
 

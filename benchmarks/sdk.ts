@@ -38,7 +38,7 @@ async function measure(group: string) {
     const message = { ...partial, durationMs: 2000, usage: { ...partial.usage, output: 250 } };
     async function stream(count: number) {
       const r = session.extensionRunner;
-      assert.equal(r.getRegisteredCommands().filter(c => c.name === "speed").length, Number(enabled));
+      assert.equal(r.getRegisteredCommands().filter(c => c.name === "pace").length, Number(enabled));
       await r.emitBeforeProviderRequest({ model });
       const start = performance.now();
       for (let i = 0; i < count; i++) await r.emit(delta);

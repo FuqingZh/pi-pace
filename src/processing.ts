@@ -58,6 +58,10 @@ export function rewrite(payload: unknown, modelId: string, tier: Tier): Rewrite 
   return { payload: { ...payload, speed: "fast", betas: betas.includes(beta) ? betas : [...betas, beta] } };
 }
 
+export function anthropicSpeed(usage: unknown) {
+  if (record(usage) && (usage.speed === "fast" || usage.speed === "standard")) return usage.speed;
+}
+
 // Only trust the provider's terminal event, never a request-side SDK fallback.
 export function reportedTier(data: unknown): string | undefined {
   if (!record(data) || !record(data.response)) return;

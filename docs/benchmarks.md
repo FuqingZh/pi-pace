@@ -2,6 +2,8 @@
 
 These measurements cover Pi CLI startup, synthetic streams, process memory and reloads. They do not measure a model. For the separate, live Standard/Fast comparison see [Fast mode](fast-mode.md). For errors in the `~` reading see [estimation](estimation.md).
 
+The original measurements below predate the rename. For a 0.3.0 development check on 2026-12-28, `node benchmarks/sessions.ts 2 60` ran two isolated SDK 1.11.0 processes per group. At 120 seconds combined PSS was 229.5 MiB for the baseline, 252.0 MiB hidden and 250.1 MiB visible. The groups ran sequentially under variable host memory pressure. This short run exercises the bounded statistics window; it does not establish day-long memory stability. For a longer Linux run, dispatch the optional **Session soak** workflow or use `node benchmarks/sessions.ts 2 1800` for an hour per group. The probe checks that completed requests roll through the 256-entry window without accumulating older results.
+
 The reference environment was Linux x86-64, 2 vCPUs, about 3.8 GiB RAM, Node 26.15.1 and pi-speed 0.1.0 (2026-12-27). Each comparison is a local sample, not a performance guarantee. Run `npm ci --ignore-scripts` in a checkout before using the scripts below. They use disposable sessions, not the operator's model account. The development SDK is pinned to 1.11.0; results marked 1.12.0 used a separate checkout with that SDK.
 
 ## Starting Pi CLI
@@ -48,7 +50,7 @@ node --expose-gc benchmarks/reload.ts 100 unique 35
 node --expose-gc benchmarks/reload.ts 500 unique 35
 ```
 
-[The reload probe](../benchmarks/reload.ts) edits a disposable copy. `same` rewrites identical content, `stub` changes a command-only extension, `alternate` switches between two versions, and `unique` creates a different version on every reload. Each iteration verifies one `/speed` command and its current entry marker. The full extension variants also check an imported module's marker and one status clear per reload.
+[The reload probe](../benchmarks/reload.ts) edits a disposable copy. `same` rewrites identical content, `stub` changes a command-only extension, `alternate` switches between two versions, and `unique` creates a different version on every reload. Each iteration verifies one `/pace` command (`/speed` in the original benchmark) and its current entry marker. The full extension variants also check an imported module's marker and one status clear per reload.
 
 Each row is a separate process. RSS and heap changes are in MiB. The probe requests GC before the run, immediately afterward and after the optional idle period. Between the last two it samples every five seconds **without** requesting GC. Dashes mean no idle period was requested.
 
@@ -91,4 +93,4 @@ At the last sample the visible group exceeded the control by `(324319 − 309497
 
 Both Pi CLI versions (1.11.0 and 1.12.0) registered exactly one `speed` command from the locally installed release tarball. A separate Pi Web 0.26.0 instance with SDK 1.12.0 used a temporary agent directory, dummy credentials and a local Responses SSE fixture (ten text chunks about 200 ms apart). These browser checks were manual experiments, not part of `npm test`.
 
-Chromium at 1280×800 and Android-style touch emulation at 390×780 and 320×780 showed waiting, estimated and final readings without horizontal overflow. A mixed Chinese/Latin draft survived streaming. Hide/show restored the status; on mobile the Send button submitted commands. Tier switching was checked without paid inference. After a client reconnects, check `/speed show` even if the meter was already visible. Repeat these checks after changes to the composer or Pi's status API. Emulation does not cover a physical Android keyboard, device fonts or every animation frame.
+Chromium at 1280×800 and Android-style touch emulation at 390×780 and 320×780 showed waiting, estimated and final readings without horizontal overflow. A mixed Chinese/Latin draft survived streaming. Hide/show restored the status; on mobile the Send button submitted commands. Tier switching was checked without paid inference. After a client reconnects, check `/pace show` even if the meter was already visible. Repeat these checks after changes to the composer or Pi's status API. Emulation does not cover a physical Android keyboard, device fonts or every animation frame.

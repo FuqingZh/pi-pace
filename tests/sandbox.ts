@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 export const entry = fileURLToPath(new URL("../index.ts", import.meta.url));
 
 export function sandbox() {
-  const cwd = mkdtempSync(join(tmpdir(), "pi-speed-"));
+  const cwd = mkdtempSync(join(tmpdir(), "pi-pace-"));
   const agentDir = join(cwd, "agent");
   mkdirSync(join(agentDir, "extensions"), { recursive: true });
   const env = {

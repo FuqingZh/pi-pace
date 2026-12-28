@@ -4,7 +4,7 @@ Accepted 2026-12-26
 
 Pi CLI and Pi Web need to show a speed reading alongside other extensions. A user should be able to try one package, reload it, and remove it without installing a service or changing the rest of the interface.
 
-Ship a standalone TypeScript extension. Pi supplies the SDK and loads the source. The extension owns one `/speed` command and one status entry. It does not replace the footer or add messages to the conversation. [Pi Web's extension UI](https://github.com/agegr/pi-web/blob/v0.25.0/docs/extensions.md) puts status text below the composer, where a short reading stays visible even on a narrow screen. A widget would require opening another panel.
+Ship a standalone TypeScript extension. Pi supplies the SDK and loads the source. The extension owns one `/pace` command and one status entry. It does not replace the footer or add messages to the conversation. [Pi Web's extension UI](https://github.com/agegr/pi-web/blob/v0.25.0/docs/extensions.md) puts status text below the composer, where a short reading stays visible even on a narrow screen. A widget would require opening another panel.
 
 ## What survives a reload?
 
@@ -12,7 +12,7 @@ A mode belongs to a session, not a process or a project. Process-wide state coul
 
 An explicit `default` suffix saves only the named preference. A generic “save everything” action could turn a temporary paid tier into a default while the user only meant to hide the meter. A command also works without a desktop keyboard. CLI and Web sessions can share an agent directory, so each writer takes an exclusive staging file, reads the latest settings and atomically replaces the file before changing the session. A failed write must not leave a paid mode active by surprise.
 
-The only repeating timer highlights a dot while a visible meter waits for a sample. It must stop even when a turn ends without a final message. Identical status updates normally cost nothing, but an explicit `/speed show` resends the reading: a newly connected Web client may have missed the original notification.
+The only repeating timer highlights a dot while a visible meter waits for a sample. It must stop even when a turn ends without a final message. Identical status updates normally cost nothing, but an explicit `/pace show` resends the reading: a newly connected Web client may have missed the original notification.
 
 ## Why keep TypeScript source?
 

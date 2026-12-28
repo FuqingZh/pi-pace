@@ -49,7 +49,7 @@ export async function openSession({ enabled = true, config, baseline, oauth, war
       `, ...paths], { env: box.env, timeout: 30000 });
     }
     if (config !== undefined) {
-      writeFileSync(agentDir + "/extensions/speed.json", config);
+      writeFileSync(agentDir + "/extensions/pace.json", config);
     }
     const { DefaultResourceLoader, ModelRuntime, SessionManager, createAgentSession } =
       await import("@earendil-works/pi-coding-agent");
@@ -75,7 +75,7 @@ export async function openSession({ enabled = true, config, baseline, oauth, war
     const ui = {
       writes: 0, clears: 0, status: "", notice: "",
       setStatus(key: string, label?: string) {
-        if (key !== "pi-speed") return;
+        if (key !== "pi-pace") return;
         if (label) ui.writes++;
         else ui.clears++;
         ui.status = label ?? "";

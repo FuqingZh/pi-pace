@@ -1,0 +1,67 @@
+anthropic/claude-fable-5 Pi model outside allowlist
+anthropic/claude-fable-5-1 Pi model outside allowlist
+anthropic/claude-haiku-4-5 Pi model outside allowlist
+anthropic/claude-haiku-4-5-20251001 Pi model outside allowlist
+anthropic/claude-haiku-5-5 Pi model outside allowlist
+anthropic/claude-mythos-5-2 fast: local only
+anthropic/claude-mythos-5-2 not in Pi
+anthropic/claude-opus-4-5 Pi model outside allowlist
+anthropic/claude-opus-4-5-20251101 Pi model outside allowlist
+anthropic/claude-opus-4-6 Pi model outside allowlist
+anthropic/claude-opus-4-7 Pi model outside allowlist
+anthropic/claude-opus-4-8 Pi model outside allowlist
+anthropic/claude-opus-5-6 Pi model outside allowlist
+anthropic/claude-sonnet-4-6 Pi model outside allowlist
+anthropic/claude-sonnet-5 Pi model outside allowlist
+anthropic/claude-sonnet-5-5 Pi model outside allowlist
+anthropic/claude-sonnet-5-6 Pi model outside allowlist
+openai/chat-latest Pi model outside allowlist
+openai/gpt-4.1 Pi model outside allowlist
+openai/gpt-4.1 fast: catalog only
+openai/gpt-4.1-mini Pi model outside allowlist
+openai/gpt-4.1-mini fast: catalog only
+openai/gpt-4o Pi model outside allowlist
+openai/gpt-4o fast: catalog only
+openai/gpt-4o-2024-08-06 Pi model outside allowlist
+openai/gpt-4o-2024-11-20 Pi model outside allowlist
+openai/gpt-4o-mini Pi model outside allowlist
+openai/gpt-4o-mini fast: catalog only
+openai/gpt-5.1 Pi model outside allowlist
+openai/gpt-5.1 fast: catalog only
+openai/gpt-5.2 Pi model outside allowlist
+openai/gpt-5.2 fast: catalog only
+openai/gpt-5.2-pro Pi model outside allowlist
+openai/gpt-5.3-codex Pi model outside allowlist
+openai/gpt-5.3-codex fast: catalog only
+openai/gpt-5.4 Pi model outside allowlist
+openai/gpt-5.4 fast: catalog only
+openai/gpt-5.4-mini Pi model outside allowlist
+openai/gpt-5.4-mini fast: catalog only
+openai/gpt-5.4-nano Pi model outside allowlist
+openai/gpt-5.4-pro Pi model outside allowlist
+openai/gpt-5.5 Pi model outside allowlist
+openai/gpt-5.5 fast: catalog only
+openai/gpt-5.5-pro Pi model outside allowlist
+openai/gpt-5.6 fast: catalog only
+openai/gpt-5.6-cyber Pi model outside allowlist
+openai/gpt-5.6-luna Pi model outside allowlist
+openai/gpt-5.6-luna fast: catalog only
+openai/gpt-5.6-terra Pi model outside allowlist
+openai/gpt-5.6-terra fast: catalog only
+openai/gpt-6-astra-healthcare Pi model outside allowlist
+openai/gpt-6-astra-healthcare fast: catalog only
+openai/gpt-6-cyber Pi model outside allowlist
+openai/gpt-6-luna-healthcare Pi model outside allowlist
+openai/gpt-6-luna-healthcare fast: catalog only
+openai/gpt-6.1-sol-healthcare Pi model outside allowlist
+openai/gpt-6.1-sol-healthcare fast: catalog only
+openai/gpt-6.1-terra-healthcare Pi model outside allowlist
+openai/gpt-6.1-terra-healthcare fast: catalog only
+openai/gpt-6.2-astra-healthcare Pi model outside allowlist
+openai/gpt-6.2-astra-healthcare fast: catalog only
+openai/gpt-6.2-sol-healthcare Pi model outside allowlist
+openai/gpt-6.2-sol-healthcare fast: catalog only
+openai/gpt-6.3-astra-healthcare Pi model outside allowlist
+openai/gpt-6.3-astra-healthcare fast: catalog only
+openai/gpt-daybreak-blue-latest Pi model outside allowlist
+openai/gpt-daybreak-red-latest Pi model outside allowlist

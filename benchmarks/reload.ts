@@ -37,7 +37,7 @@ try {
   function writeVersion(version: number) {
     if (variant === "stub") {
       writeFileSync(extensionPath, `export default function stub(pi: any) {
-        pi.registerCommand("speed", {handler(_args, ctx) {ctx.ui.notify("Request ${version}:", "info");}});
+        pi.registerCommand("pace", {handler(_args, ctx) {ctx.ui.notify("Request ${version}:", "info");}});
       }`);
       return;
     }
@@ -56,14 +56,14 @@ try {
       await session.reload();
       times.push(performance.now() - start);
       const runner = session.extensionRunner;
-      assert.deepEqual(runner.getRegisteredCommands().map(command => command.name), ["speed"]);
+      assert.deepEqual(runner.getRegisteredCommands().map(command => command.name), ["pace"]);
       if (variant !== "stub") {
         assert.equal(ui.clears, i);
         assert.equal(ui.status, "··· t/s");
         await runner.emitBeforeProviderRequest({ model: "gpt-6.3-astra" });
       }
       ui.notice = "";
-      await session.prompt("/speed");
+      await session.prompt("/pace");
       assert.ok(ui.notice.includes(`Request ${version}:`), `Stale entry at reload ${i}`);
       if (variant !== "stub") assert.ok(ui.notice.includes(`[wait-${version}]`), `Stale metrics at reload ${i}`);
       assert.deepEqual(errors, []);

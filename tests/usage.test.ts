@@ -86,11 +86,11 @@ test("SDK: a stale initial count and terminal backfill cannot displace tool or t
   now += 500;
   await delta("toolcall_delta", 80, 1);
   assert.equal(ui.status, "•·· t/s");
-  await session.prompt("/speed hide");
+  await session.prompt("/pace hide");
   now += 500;
   await delta("toolcall_delta", 200, 1);
   assert.equal(ui.status, "");
-  await session.prompt("/speed show");
+  await session.prompt("/pace show");
   assert.equal(ui.status, "•·· t/s");
 
   const model = "gemini-2.5-flash";

@@ -15,7 +15,7 @@ export function textUnits(text: string): number {
 export type Phase = "waiting" | "thinking" | "text" | "tool" | "done" | "aborted" | "error";
 type Delta = "text_delta" | "thinking_delta" | "toolcall_delta";
 const phases = { text_delta: "text", thinking_delta: "thinking", toolcall_delta: "tool" } as const;
-type Result = { durationMs?: number; stopReason: string; usage?: { output?: number; reasoning?: number } };
+type Result = { durationMs?: number; stopReason: string; usage?: { input?: number; output?: number; reasoning?: number } };
 
 export class Meter {
   readonly started: number;
@@ -24,8 +24,19 @@ export class Meter {
   firstTextMs?: number;
   elapsedMs?: number;
   localDuration = false;
+  input?: number;
   output?: number;
   reasoning?: number;
+  textMs = 0;
+  private lastTextAt?: number;
+  private textTotal = 0;
+  private partialText = false;
+  complete = false;
+
+  get textRate(): number | undefined {
+    if (!this.complete || this.partialText || this.textMs < intervalMs) return;
+    return this.textTotal * 1000 / this.textMs;
+  }
   average?: number;
   live?: number;
   private usage?: UsageWindow;
@@ -61,7 +72,12 @@ export class Meter {
     const changed = next !== this.phase || contentIndex !== this.contentIndex;
     this.phase = next;
     this.contentIndex = contentIndex;
-    if (next === "text") this.firstTextMs ??= now - this.started;
+    if (next === "text") {
+      this.firstTextMs ??= now - this.started;
+      if (!changed && this.lastTextAt !== undefined) this.textMs += now - this.lastTextAt;
+      this.lastTextAt = now;
+      if (!estimate || (!changed && this.sampleAt === undefined)) this.partialText = true;
+    }
     if (changed || !estimate) this.resetWindow();
     if (!estimate || next === "thinking") return changed;
 
@@ -75,7 +91,10 @@ export class Meter {
       this.sampleAt = now;
       return changed;
     }
-    this.units += textUnits(text);
+    const units = textUnits(text);
+    this.units += units;
+    // Pair only contiguous visible text with its own time, excluding each first chunk.
+    if (next === "text") this.textTotal += units;
     const ms = now - this.sampleAt;
     // Raw frames can be spaced farther apart than their queued UI deltas.
     if (ms < intervalMs) return this.live === undefined && this.usage?.at(now) !== undefined;
@@ -100,9 +119,11 @@ export class Meter {
     this.phase = "done";
     // Pending and deferred messages may carry partial counts, not a receipt.
     if (stopReason !== "stop" && stopReason !== "length" && stopReason !== "toolUse") return;
+    this.complete = true;
+    if (usage?.input !== undefined && Number.isSafeInteger(usage.input) && usage.input >= 0) this.input = usage.input;
     const output = usage?.output;
     if (output !== undefined && Number.isSafeInteger(output) && output > 0) this.output = output;
-    this.reasoning = usage?.reasoning;
+    if (usage?.reasoning !== undefined && Number.isSafeInteger(usage.reasoning) && usage.reasoning >= 0) this.reasoning = usage.reasoning;
     if (this.output && Number.isFinite(this.elapsedMs) && this.elapsedMs > 0) {
       this.average = this.output * 1000 / this.elapsedMs;
     }

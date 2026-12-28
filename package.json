@@ -1,22 +1,23 @@
 {
-  "name": "pi-speed",
-  "version": "0.2.0",
+  "name": "pi-pace",
+  "version": "0.3.0",
   "description": "Show live token throughput and select Standard, Fast or Ultrafast processing in Pi.",
   "license": "MIT",
   "author": "Fuqing Zhang",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/FuqingZh/pi-speed.git"
+    "url": "git+https://github.com/FuqingZh/pi-pace.git"
   },
-  "homepage": "https://github.com/FuqingZh/pi-speed#readme",
+  "homepage": "https://github.com/FuqingZh/pi-pace#readme",
   "bugs": {
-    "url": "https://github.com/FuqingZh/pi-speed/issues"
+    "url": "https://github.com/FuqingZh/pi-pace/issues"
   },
   "keywords": [
     "pi-package",
     "pi",
     "pi-extension",
     "tokens-per-second",
+    "pi-web",
     "fast-mode"
   ],
   "type": "module",
@@ -26,6 +27,7 @@
   "files": [
     "index.ts",
     "src/*.ts",
+    "assets/*.svg",
     "README.zh-CN.md",
     "CHANGELOG.md"
   ],
@@ -37,6 +39,8 @@
   "scripts": {
     "check": "tsc --noEmit",
     "test": "node --test tests/*.test.ts",
+    "check:models": "node scripts/check-models.ts",
+    "check:pack": "node scripts/check-pack.mjs",
     "bench": "node --expose-gc benchmarks/sdk.ts",
     "bench:cli": "node benchmarks/cli.ts",
     "prepublishOnly": "npm run check && npm test"

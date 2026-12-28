@@ -1,0 +1,81 @@
+name: Publish Pi Pace
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: "Select a tag and type its name to approve release"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pi-pace-publish
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    if: >-
+      github.repository == 'FuqingZh/pi-pace' &&
+      github.ref_type == 'tag' && github.ref_name == inputs.confirm
+    uses: ./.github/workflows/ci.yml
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    environment: npm
+    permissions:
+      id-token: write
+      contents: write
+    steps:
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131
+        with:
+          name: checked-release
+      - name: Check owner and artifact before OIDC publication
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          version="${GITHUB_REF_NAME#v}"
+          archive="pi-pace-$version.tgz"
+          sha256sum -c SHA256SUMS
+          tar -xOf "$archive" package/package.json | jq -e --arg v "$version" '
+            .name == "pi-pace" and .version == $v and
+            .repository.url == "git+https://github.com/FuqingZh/pi-pace.git"'
+          registry=https://registry.npmjs.org
+          curl -fsS "$registry/pi-pace" -o metadata.json
+          jq -e '.maintainers | any(.name == "fuqing-zhang")' metadata.json
+          if ! jq -e --arg v "$version" '.versions | has($v)' metadata.json
+          then
+            latest=$(jq -er '."dist-tags".latest' metadata.json)
+            max=$(printf '%s\n' "$version" "$latest" | sort -V | tail -1)
+            [[ "$latest" != "$version" && "$max" == "$version" ]]
+            npm publish "./$archive" --ignore-scripts \
+              --access public --tag latest --provenance \
+              --registry="$registry"
+          fi
+          curl -fsS --retry 5 --retry-all-errors \
+            "$registry/pi-pace/-/$archive" -o registry.tgz
+          cmp "$archive" registry.tgz
+          current=$(npm view pi-pace version --prefer-online \
+            --registry="$registry")
+          test "$current" = "$version"
+      - name: Release the identical archive on GitHub and verify the download
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          archive="pi-pace-${GITHUB_REF_NAME#v}.tgz"
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release create "$GITHUB_REF_NAME" "$archive" \
+              SHA256SUMS --verify-tag --generate-notes --latest
+          fi
+          gh release download "$GITHUB_REF_NAME" --dir github
+          cmp "$archive" "github/$archive"
+          cmp SHA256SUMS github/SHA256SUMS
