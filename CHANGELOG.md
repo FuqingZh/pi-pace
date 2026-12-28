@@ -2,7 +2,9 @@
 
 This project follows [Semantic Versioning](https://semver.org/). Before 1.0, breaking changes bump the minor version.
 
-## 0.3.0 - Unreleased
+## 0.3.0 - 2026-12-28
+
+First release as Pi Pace (formerly pi-speed) and first publication on npm as `pi-pace`.
 
 - Rename the package and status key to `pi-pace`. **Breaking:** use `/pace` instead of `/speed`. Read legacy settings only when `pace.json` is absent.
 - Save model and provider defaults, remove scoped rules with `inherit`, and complete scopes in Pi CLI.

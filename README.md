@@ -16,11 +16,16 @@ See how fast Pi generates text and tool arguments in its native footer. Choose a
 
 ## Install
 
-```sh
-pi install git:github.com/FuqingZh/pi-pace
-```
+**Choose one source.** npm installs the latest release. GitHub tracks `main` unless you pin a tag.
 
-Try without installing: `pi -e git:github.com/FuqingZh/pi-pace`. Remove with `pi remove git:github.com/FuqingZh/pi-pace`. Run `/reload` in an existing session. In Pi Web, use the same agent directory and start a new session. If the initial reading is missing, run `/pace show`.
+| Action | [npm](https://www.npmjs.com/package/pi-pace) | [GitHub](https://github.com/FuqingZh/pi-pace) |
+| --- | --- | --- |
+| Install | `pi install npm:pi-pace` | `pi install git:github.com/FuqingZh/pi-pace` |
+| Pin 0.3.0 | `pi install npm:pi-pace@0.3.0` | `pi install git:github.com/FuqingZh/pi-pace@v0.3.0` |
+| Try once | `pi -e npm:pi-pace` | `pi -e git:github.com/FuqingZh/pi-pace` |
+| Remove | `pi remove npm:pi-pace` | `pi remove git:github.com/FuqingZh/pi-pace` |
+
+Run `/reload` in an existing session. In Pi Web, use the same agent directory and start a new session. If the initial reading is missing, run `/pace show`. To remove a pinned version, include the original version or tag in `pi remove`.
 
 **Upgrading:** look up the old source with `pi list`, then run `pi remove` with that exact source (including any pin) before installing. Since 0.3 the only command is `/pace`, with no `/speed` alias. The npm package `pi-speed` is unrelated. Ignore the npm instructions in older archives.
 

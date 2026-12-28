@@ -16,11 +16,16 @@
 
 ## 安装
 
-```sh
-pi install git:github.com/FuqingZh/pi-pace
-```
+**两种来源选一种即可。** npm 安装最新发布版，GitHub 默认跟随 `main` 分支。
 
-临时试用：`pi -e git:github.com/FuqingZh/pi-pace`。卸载：`pi remove git:github.com/FuqingZh/pi-pace`。已有会话执行 `/reload`。Pi Web 使用同一 Agent 目录时，新建会话即可加载。初始读数未出现时执行 `/pace show`。
+| 操作 | [npm](https://www.npmjs.com/package/pi-pace) | [GitHub](https://github.com/FuqingZh/pi-pace) |
+| --- | --- | --- |
+| 安装 | `pi install npm:pi-pace` | `pi install git:github.com/FuqingZh/pi-pace` |
+| 固定版本 | `pi install npm:pi-pace@0.3.0` | `pi install git:github.com/FuqingZh/pi-pace@v0.3.0` |
+| 临时试用 | `pi -e npm:pi-pace` | `pi -e git:github.com/FuqingZh/pi-pace` |
+| 卸载 | `pi remove npm:pi-pace` | `pi remove git:github.com/FuqingZh/pi-pace` |
+
+已有会话执行 `/reload`。Pi Web 使用同一 Agent 目录时，新建会话即可加载。初始读数未出现时执行 `/pace show`。卸载固定版本时，`pi remove` 后要带上安装时的版本号。
 
 **从旧版升级：** 先用 `pi list` 找到原安装来源，执行 `pi remove` 加原来源（含版本号），再安装新版。0.3 起只注册 `/pace`，不再提供 `/speed`。npm 上的 `pi-speed` 是另一个项目，请勿按旧版压缩包内的 npm 说明安装。
 
