@@ -21,7 +21,7 @@
 | 操作 | [npm](https://www.npmjs.com/package/pi-pace) | [GitHub](https://github.com/FuqingZh/pi-pace) |
 | --- | --- | --- |
 | 安装 | `pi install npm:pi-pace` | `pi install git:github.com/FuqingZh/pi-pace` |
-| 固定版本 | `pi install npm:pi-pace@0.3.0` | `pi install git:github.com/FuqingZh/pi-pace@v0.3.0` |
+| 固定版本 | `pi install npm:pi-pace@0.4.0` | `pi install git:github.com/FuqingZh/pi-pace@v0.4.0` |
 | 临时试用 | `pi -e npm:pi-pace` | `pi -e git:github.com/FuqingZh/pi-pace` |
 | 卸载 | `pi remove npm:pi-pace` | `pi remove git:github.com/FuqingZh/pi-pace` |
 
@@ -104,6 +104,6 @@ npm run check:pack
 node benchmarks/usage.ts
 ```
 
-SDK 测试使用临时 Agent 目录、虚拟凭据和模拟响应。发布遵循 [SemVer](https://semver.org/lang/zh-CN/)，Git 标签以 `v` 开头（如 `v0.3.0`）。
+SDK 测试使用临时 Agent 目录、虚拟凭据和模拟响应。发布遵循 [SemVer](https://semver.org/lang/zh-CN/)，Git 标签以 `v` 开头（如 `v0.4.0`）。
 
 工程文档（英文）：[维护和发布](https://github.com/FuqingZh/pi-pace/blob/main/docs/maintenance.md) · [档位回执与实测](https://github.com/FuqingZh/pi-pace/blob/main/docs/fast-mode.md) · [估算精度](https://github.com/FuqingZh/pi-pace/blob/main/docs/estimation.md) · [扩展开销](https://github.com/FuqingZh/pi-pace/blob/main/docs/benchmarks.md) · [设计决策](https://github.com/FuqingZh/pi-pace/tree/main/docs/adr)

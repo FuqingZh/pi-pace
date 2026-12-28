@@ -21,7 +21,7 @@ See how fast Pi generates text and tool arguments in the native footer. Use `/pa
 | Action | [npm](https://www.npmjs.com/package/pi-pace) | [GitHub](https://github.com/FuqingZh/pi-pace) |
 | --- | --- | --- |
 | Install | `pi install npm:pi-pace` | `pi install git:github.com/FuqingZh/pi-pace` |
-| Pin 0.3.0 | `pi install npm:pi-pace@0.3.0` | `pi install git:github.com/FuqingZh/pi-pace@v0.3.0` |
+| Pin 0.4.0 | `pi install npm:pi-pace@0.4.0` | `pi install git:github.com/FuqingZh/pi-pace@v0.4.0` |
 | Try once | `pi -e npm:pi-pace` | `pi -e git:github.com/FuqingZh/pi-pace` |
 | Remove | `pi remove npm:pi-pace` | `pi remove git:github.com/FuqingZh/pi-pace` |
 
@@ -104,6 +104,6 @@ npm run check:pack
 node benchmarks/usage.ts
 ```
 
-The SDK tests use temporary agent directories, fake credentials and simulated streams. Releases use [SemVer](https://semver.org/) with Git tags such as `v0.3.0`.
+The SDK tests use temporary agent directories, fake credentials and simulated streams. Releases use [SemVer](https://semver.org/) with Git tags such as `v0.4.0`.
 
 [Maintenance and releases](https://github.com/FuqingZh/pi-pace/blob/main/docs/maintenance.md) · [Tier reports and live measurements](https://github.com/FuqingZh/pi-pace/blob/main/docs/fast-mode.md) · [Estimate accuracy](https://github.com/FuqingZh/pi-pace/blob/main/docs/estimation.md) · [Extension overhead](https://github.com/FuqingZh/pi-pace/blob/main/docs/benchmarks.md) · [Design decisions](https://github.com/FuqingZh/pi-pace/tree/main/docs/adr)
