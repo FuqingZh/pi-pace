@@ -2,6 +2,13 @@
 
 This project follows [Semantic Versioning](https://semver.org/). Before 1.0, breaking changes bump the minor version.
 
+## 0.4.1 - 2026-12-28
+
+- Show configuration, command and eligibility errors with a location and recovery advice where available. Distinguish a busy save from a possibly stale lock without removing another writer's file.
+- Wait for the first model before deciding whether a saved paid tier is eligible. An explicit session choice still takes precedence.
+- Use one meter reading per render and ignore identifiable late Google frames before pairing token counts.
+- Require a direct Anthropic API key for Fast. After a retry, accept a speed update with the current message ID but ignore untagged or conflicting updates.
+
 ## 0.4.0 - 2026-12-28
 
 - **Breaking:** `/pace` now accepts only `standard`, `fast`, `ultrafast`, `show` and `hide`, each with an optional `default`. Remove model and provider rules and `inherit`. A session that loses eligibility stays on Standard until another selection or reload.

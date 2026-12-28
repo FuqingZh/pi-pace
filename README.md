@@ -21,7 +21,7 @@ See how fast Pi generates text and tool arguments in the native footer. Use `/pa
 | Action | [npm](https://www.npmjs.com/package/pi-pace) | [GitHub](https://github.com/FuqingZh/pi-pace) |
 | --- | --- | --- |
 | Install | `pi install npm:pi-pace` | `pi install git:github.com/FuqingZh/pi-pace` |
-| Pin 0.4.0 | `pi install npm:pi-pace@0.4.0` | `pi install git:github.com/FuqingZh/pi-pace@v0.4.0` |
+| Pin 0.4.1 | `pi install npm:pi-pace@0.4.1` | `pi install git:github.com/FuqingZh/pi-pace@v0.4.1` |
 | Try once | `pi -e npm:pi-pace` | `pi -e git:github.com/FuqingZh/pi-pace` |
 | Remove | `pi remove npm:pi-pace` | `pi remove git:github.com/FuqingZh/pi-pace` |
 
@@ -66,7 +66,7 @@ Pi supplies the extension API. No additional runtime dependencies, telemetry, mo
 | OpenAI | Fast + Ultrafast | `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra`, `gpt-6.2-sol` |
 | Anthropic | Fast | `claude-opus-5`, `claude-opus-5-5`, `claude-fable-5-2`, `claude-mythos-5-2` |
 
-Direct OpenAI Responses uses `fast` for API keys and `priority` for ChatGPT OAuth. Legacy `openai-codex` requires OAuth. Direct Anthropic Messages uses `speed: fast`. Account eligibility still applies. Proxy endpoints, model mismatches, existing `service_tier` or `speed` fields and experimental persistent reasoning are not overridden.
+Direct OpenAI Responses uses `fast` for API keys and `priority` for ChatGPT OAuth. Legacy `openai-codex` requires OAuth. Pi Pace requests `speed: fast` only with a direct Anthropic API key, not Claude OAuth. Account eligibility still applies. Proxy endpoints, model mismatches, existing `service_tier` or `speed` fields and experimental persistent reasoning are not overridden.
 
 In [eight matched requests](https://github.com/FuqingZh/pi-pace/blob/main/docs/fast-mode.md#live-comparison-gpt-63-astra) on one GPT-6.3 Astra account with ChatGPT OAuth, Fast generated identical text **1.43× as fast** and cut total duration by **20.8%** (paired medians). All eight responses reported `default`. This short copying task had no reasoning tokens and does not predict other workloads or billing.
 
@@ -103,6 +103,8 @@ Settings live in `~/.pi/agent/extensions/pace.json` or `$PI_CODING_AGENT_DIR/ext
 
 `defaultMode` accepts `standard`, `fast` or `ultrafast`. Unknown fields or invalid values invalidate the entire file. Pi Pace starts on Standard with the meter visible. Fix the file or replace its contents with `{}`, then run `/reload`. Pi Pace won't overwrite invalid settings or replace symlinks. A failed save leaves the current selection unchanged.
 
+If a save is busy, retry shortly. If Pi Pace warns that `pace.json.tmp` may be stale, first confirm that no CLI or Web session is saving settings. Only then remove the indicated `.tmp` file and retry. Leave `pace.json` in place.
+
 ## Development
 
 ```sh
@@ -113,6 +115,6 @@ npm run check:pack
 node benchmarks/usage.ts
 ```
 
-The SDK tests use temporary agent directories, fake credentials and simulated streams. Releases use [SemVer](https://semver.org/) with Git tags such as `v0.4.0`.
+The SDK tests use temporary agent directories, fake credentials and simulated streams. Releases use [SemVer](https://semver.org/) with Git tags such as `v0.4.1`.
 
 [Maintenance and releases](https://github.com/FuqingZh/pi-pace/blob/main/docs/maintenance.md) · [Tier reports and live measurements](https://github.com/FuqingZh/pi-pace/blob/main/docs/fast-mode.md) · [Estimate accuracy](https://github.com/FuqingZh/pi-pace/blob/main/docs/estimation.md) · [Extension overhead](https://github.com/FuqingZh/pi-pace/blob/main/docs/benchmarks.md) · [Design decisions](https://github.com/FuqingZh/pi-pace/tree/main/docs/adr)

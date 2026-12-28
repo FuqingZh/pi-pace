@@ -4,6 +4,8 @@ On ChatGPT OAuth, `Injected: priority` and `Reported service tier: default` can 
 
 The [tier decision](adr/2026-12-27-request-processing-tiers-conservatively.md) explains the safeguards. Check [model eligibility](../src/models.ts) and the [request policy](../src/processing.ts) for the current implementation. A later extension may change a payload after Pi Pace has recorded its injection.
 
+[Anthropic's authentication guidance](https://code.claude.com/docs/en/legal-and-compliance#authentication-and-credential-use) distinguishes subscription OAuth for native apps from API access for developers. Pi Pace requests Fast on direct Anthropic Messages only when Pi reports configured, non-OAuth authentication. It does not inspect credentials or infer eligibility from Claude Code's own Fast support. This is a request policy, not a claim that the server rejects every OAuth request.
+
 ## Which report is authoritative?
 
 | Route | Fast request | What can be inferred |
@@ -11,7 +13,7 @@ The [tier decision](adr/2026-12-27-request-processing-tiers-conservatively.md) e
 | OpenAI Responses, API key | `service_tier: fast` | The [public API guide](https://developers.openai.com/api/docs/guides/fast-mode) describes standard processing as `default` and accepts `fast` and `priority` on supported models. Preserve the actual spelling returned rather than assuming a single value across model generations. |
 | OpenAI Responses, ChatGPT OAuth | `service_tier: priority` | [Third-party login](https://developers.openai.com/siwc/token-sharing-open-source/models-and-inference) uses the public Responses endpoint. It does not establish that subscription reports have the same meaning as API-key reports. |
 | Legacy OpenAI Codex, OAuth | `service_tier: priority` | An [OpenAI maintainer](https://github.com/openai/codex/issues/14204#issuecomment-4033184620) explained that a final `default` does not mean Codex ignored Fast. This statement concerns the Codex backend, not a guarantee for third-party login. |
-| Anthropic Messages | `speed: fast` with the Fast beta | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/fast-mode) specifies a separate `usage.speed` field. Pi Pace reads `message_start.message.usage.speed` and an associated `message_delta.usage.speed` (`fast` or `standard`); a missing or unrecognized field stays `unknown`. |
+| Anthropic Messages, API key | `speed: fast` with the Fast beta | [Anthropic](https://platform.claude.com/docs/en/build-with-claude/fast-mode) specifies a separate `usage.speed` field. Pi Pace reads `message_start.message.usage.speed` and an associated `message_delta.usage.speed` (`fast` or `standard`); a missing or unrecognized field alone leaves the report `unknown`. After a known retry, only a delta carrying the current ID can update the report. |
 
 For Responses, inspect the raw terminal event. If the field is absent the extension reports `unknown`. Pi 1.12.0's [Codex cost handling](https://github.com/earendil-works/pi/blob/v1.12.0/packages/ai/src/api/openai-codex-responses.ts#L663-L671) and [shared response parser](https://github.com/earendil-works/pi/blob/v1.12.0/packages/ai/src/api/openai-responses-shared.ts#L694-L699) can use request-side information. SDK estimates cannot replace a provider report or the [applicable subscription terms](https://learn.chatgpt.com/docs/pricing#speed-multipliers).
 

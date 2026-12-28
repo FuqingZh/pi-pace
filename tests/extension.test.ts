@@ -63,13 +63,15 @@ test("real SDK: offline wire tier, UI, retries, model changes, reload", async t 
   await send("ultrafast");
   assert.match(ui.notice, /mode unchanged/);
   await send("bad");
-  assert.match(ui.notice, /standard\|fast/);
+  assert.match(ui.notice, /standard, fast, ultrafast, show, hide/);
 
   const other = runtime.getModel("openai", "gpt-4.1");
   assert.ok(other);
   await session.setModel(other);
   assert.match(ui.notice, /reset to standard/);
   assert.equal(ui.status, "··· t/s");
+  await send("ultrafast");
+  assert.doesNotMatch(ui.notice, /use `\/pace fast`/);
   await session.setModel(original);
   assert.deepEqual(await request(), { model: original.id });
   await send("fast");
@@ -223,9 +225,16 @@ test("Claude raw speed belongs to the matched message and never changes SDK cost
   const start = (id: string, speed?: string) => emit({ type: "message_start", message: { id, usage: { speed } } });
   await request();
   await start("old", "standard");
+  await session.prompt("/pace");
+  assert.match(ui.notice, /Reported service tier: standard/);
   await request();
   await start("old", "standard");
-  await start("new", "fast");
+  await start("new");
+  await emit({ type: "message_delta", usage: { speed: "standard" } });
+  await emit({ type: "message_delta", id: "old", usage: { speed: "standard" } });
+  await session.prompt("/pace");
+  assert.match(ui.notice, /Reported service tier: unknown/);
+  await emit({ type: "message_delta", id: "new", usage: { speed: "fast" } });
   await start("old", "standard");
   await session.prompt("/pace");
   assert.match(ui.notice, /Reported service tier: fast/);

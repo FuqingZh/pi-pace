@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { saveDefault } from "../src/settings.ts";
@@ -99,16 +99,21 @@ test("bad arguments, unsupported tiers and failed saves change neither defaults 
   for (const args of ["default fast", "fast def", "fast default extra", "hide default default", "show now", "unknown default",
     "inherit", "inherit default provider", "stats", "fast default model", "fast default provider"]) {
     await session.prompt("/pace " + args);
-    assert.match(ui.notice, /^\/pace .*default/);
+    assert.match(ui.notice, /^invalid arguments\n   = help: .*\/pace .*default/);
   }
   await session.prompt("/pace ultrafast default");
   assert.match(ui.notice, /mode unchanged/);
+  assert.equal(ui.level, "warning");
+  assert.match(ui.notice, /\n  --> openai\/gpt-.*\n   \|\n   = note: ultrafast requires/);
+  assert.match(ui.notice, /= help: use `\/pace fast` instead/);
   assert.equal(existsSync(file), false);
   for (const invalid of ["{", "[]", "null", '{"defaultMode":"FAST"}', '{"show":0}']) {
     writeFileSync(file, invalid);
     for (const command of ["fast", "hide"]) {
       await session.prompt(`/pace ${command} default`);
-      assert.match(ui.notice, /invalid pace.json/);
+      assert.match(ui.notice, /^invalid (JSON|configuration|value for)/);
+      assert.ok(ui.notice.includes("  --> " + file));
+      assert.equal(ui.level, "error");
       assert.equal(ui.status, "··· t/s");
       assert.equal(readFileSync(file, "utf8"), invalid);
       assert.equal(existsSync(file + ".tmp"), false);
@@ -118,6 +123,12 @@ test("bad arguments, unsupported tiers and failed saves change neither defaults 
   writeFileSync(file + ".tmp", "another writer");
   await session.prompt("/pace fast default");
   assert.match(ui.notice, /busy/);
+  assert.ok(ui.notice.includes("  --> " + file + ".tmp"));
+  assert.doesNotMatch(ui.notice, /remove|stale/);
+  utimesSync(file + ".tmp", 1, 1);
+  await session.prompt("/pace fast default");
+  assert.match(ui.notice, /= note: the lock file may be stale/);
+  assert.match(ui.notice, /= help: only if no Pi session is saving settings, remove this lock file/);
   assert.equal(ui.status, "··· t/s");
   assert.equal(readFileSync(file + ".tmp", "utf8"), "another writer");
   assert.equal(readFileSync(file, "utf8"), "{}");
@@ -134,11 +145,13 @@ test("unknown fields reject the entire file, even when it contains a valid paid 
     writeFileSync(file, data);
     await session.reload();
     assert.equal(ui.status, "··· t/s");
-    assert.match(ui.notice, /Cannot load pace.json/);
+    assert.equal(ui.level, "warning");
+    assert.match(ui.notice, /unknown configuration field/);
+    assert.match(ui.notice, /using standard with the meter enabled/);
     await session.prompt("/pace");
     assert.match(ui.notice, /Default: unavailable/);
     await session.prompt("/pace fast default");
-    assert.match(ui.notice, /invalid pace.json/);
+    assert.match(ui.notice, /unknown configuration field/);
     assert.equal(ui.status, "··· t/s");
     assert.equal(readFileSync(file, "utf8"), data);
     assert.equal(existsSync(file + ".tmp"), false);
@@ -160,6 +173,46 @@ test("only pace.json supplies defaults; saving never imports other preferences",
   await session.prompt("/pace show default");
   assert.deepEqual(JSON.parse(readFileSync(join(dir, "pace.json"), "utf8")), { show: true });
   assert.equal(readFileSync(other, "utf8"), data);
+});
+
+test("a missing startup model defers the saved tier only until the first decision", async t => {
+  const { session, ui, runtime, close, errors, initialModel } = await openSession({ config: '{"defaultMode":"fast"}' });
+  t.after(close);
+  await assert.rejects(openSession(), /isolated process/);
+  let current: typeof session.model;
+  t.mock.getter(session, "model", () => current);
+  const runner = session.extensionRunner;
+  const request = () => runner.emitBeforeProviderRequest({ model: initialModel.id });
+  const start = async () => {
+    current = undefined;
+    await runner.emit({ type: "session_start", reason: "startup" });
+    assert.equal(ui.status, "··· t/s");
+  };
+  const select = (model: typeof initialModel) => {
+    current = model;
+    return runner.emit({ type: "model_select", model, previousModel: undefined, source: "set" });
+  };
+  await start();
+  assert.deepEqual(await request(), { model: initialModel.id });
+  await session.prompt("/pace hide");
+  await session.prompt("/pace show");
+  await select(initialModel);
+  assert.equal(ui.status, "⚡··· t/s");
+  assert.deepEqual(await request(), { model: initialModel.id, service_tier: "fast" });
+
+  await start();
+  current = initialModel; // Some hosts expose a model only when the request starts.
+  assert.deepEqual(await request(), { model: initialModel.id, service_tier: "fast" });
+  await start();
+  await session.prompt("/pace standard");
+  await select(initialModel);
+  assert.deepEqual(await request(), { model: initialModel.id });
+  await start();
+  await select(runtime.getModel("openai", "gpt-4.1")!);
+  assert.match(ui.notice, /reset to standard/);
+  await select(initialModel);
+  assert.deepEqual(await request(), { model: initialModel.id });
+  assert.deepEqual(errors, []);
 });
 
 test("temporary choices survive eligible switches; Standard persists across models and reloads", async t => {
@@ -218,7 +271,7 @@ test("saving refuses a non-file destination without leaving a lock", async t => 
   t.after(box.cleanup);
   const file = join(box.agentDir, "extensions", "pace.json");
   mkdirSync(file);
-  assert.match(await saveDefault(box.agentDir, { show: false }) ?? "", /regular file/);
+  assert.match((await saveDefault(box.agentDir, { show: false }))?.message ?? "", /regular file/);
   assert.equal(statSync(file).isDirectory(), true);
   assert.equal(existsSync(file + ".tmp"), false);
 });
@@ -233,7 +286,10 @@ test("saving does not replace a dotfiles symlink", async t => {
   const file = join(box.agentDir, "extensions", "pace.json");
   writeFileSync(target, "{}");
   symlinkSync(target, file);
-  assert.match(await saveDefault(box.agentDir, { show: false }) ?? "", /regular file/);
+  const error = await saveDefault(box.agentDir, { show: false });
+  assert.equal(error?.message, "cannot replace a symbolic link");
+  assert.equal(error?.location, file);
+  assert.match(error?.help ?? "", /target file/);
   writeFileSync(target, '{"show":true}');
   assert.equal(readFileSync(file, "utf8"), '{"show":true}');
 });

@@ -1,5 +1,6 @@
 import { getAgentDir, type ExtensionAPI, type ExtensionContext } from "@earendil-works/pi-coding-agent";
 import { Meter } from "./src/metrics.ts";
+import { diagnose } from "./src/diagnostics.ts";
 import { candidateSnapshot, type Snapshot } from "./src/usage.ts";
 import type { Mode } from "./src/models.ts";
 import { anthropicSpeed, decide, record, reportedTier, rewrite, type Decision, type Tier } from "./src/processing.ts";
@@ -22,6 +23,7 @@ interface Sample {
 
 interface State {
   mode: Mode;
+  pendingDefault?: Mode;
   show: boolean;
   last?: string;
   sample?: Sample;
@@ -30,11 +32,14 @@ interface State {
 
 // Pi does not attach a universal request ID to the before-request hook.
 // Reject identifiable stale events without retaining a history of requests.
+function conflicts(sample: Sample, id: string): boolean {
+  return id === sample.supersededId || (sample.responseId !== undefined && id !== sample.responseId);
+}
+
 function matchesResponse(sample: Sample, id: unknown): boolean {
   if (typeof id !== "string" || !id) return true;
-  if (sample.responseId) return sample.responseId === id;
-  if (sample.supersededId === id) return false;
-  sample.responseId = id;
+  if (conflicts(sample, id)) return false;
+  sample.responseId ??= id;
   return true;
 }
 
@@ -53,11 +58,28 @@ function eligibility(ctx: ExtensionContext, mode: Mode): Decision {
   return decide(mode, ctx.model, mode === "standard" ? undefined : usingOAuth(ctx));
 }
 
+function unavailable(ctx: ExtensionContext, mode: Mode, reason: string, reset: boolean) {
+  const model = ctx.model;
+  let help: string | undefined;
+  if (!model) help = "select a model first";
+  else if (mode === "ultrafast" && "tier" in eligibility(ctx, "fast")) help = "use `/pace fast` instead";
+  diagnose(ctx, "warning", {
+    message: `${mode} is unavailable; ${reset ? "reset to standard" : "mode unchanged"}`,
+    location: model && `${model.provider}/${model.id}`,
+    note: reason, help,
+  });
+}
+
 function validate(ctx: ExtensionContext, state: State): Decision {
+  if (ctx.model && state.pendingDefault) {
+    state.mode = state.pendingDefault;
+    state.pendingDefault = undefined;
+  }
   const decision = eligibility(ctx, state.mode);
   if (state.mode !== "standard" && "reason" in decision) {
+    const mode = state.mode;
     state.mode = "standard";
-    if (ctx.hasUI) ctx.ui.notify("Pace reset to standard: " + decision.reason, "warning");
+    unavailable(ctx, mode, decision.reason, true);
   }
   return decision;
 }
@@ -66,18 +88,18 @@ const marks = { standard: "", fast: "⚡", ultrafast: "⚡⚡" };
 
 const dots = "···";
 
-export function formatStatus(mode: Mode, meter?: Meter, theme?: Pick<ExtensionContext["ui"]["theme"], "fg">, frame = 0) {
+export function formatStatus(mode: Mode, reading?: ReturnType<Meter["readingAt"]>,
+    theme?: Pick<ExtensionContext["ui"]["theme"], "fg">, frame = 0) {
   const fg = (color: "accent" | "dim" | "text", text: string) =>
     theme && text ? theme.fg(color, text) : text;
   let value = fg("accent", marks[mode]);
-  const reading = meter?.reading;
-  if (meter?.waitingForSample) {
+  if (reading === "waiting") {
     const active = fg("accent", "·");
     // Keep the same width when RPC or a monochrome theme can't highlight a dot.
     const highlight = active === fg("dim", "·") ? fg("accent", "•") : active;
     value += fg("dim", dots.slice(0, frame)) + highlight + fg("dim", dots.slice(frame + 1));
   } else if (reading) {
-    if (meter?.finished) value += fg("dim", "Ø");
+    if (reading.finished) value += fg("dim", "Ø");
     else if (reading.estimated) value += fg("accent", "~");
     if (value) value += " ";
     value += fg("text", reading.value);
@@ -93,9 +115,9 @@ function stopScan(state?: State): void {
   state.scan = undefined;
 }
 
-function render(ctx: ExtensionContext, state: State): void {
-  const meter = state.sample?.meter;
-  if (!ctx.hasUI || !state.show || !meter?.waitingForSample) {
+function render(ctx: ExtensionContext, state: State, now = performance.now()): void {
+  const reading = ctx.hasUI && state.show ? state.sample?.meter.readingAt(now) : undefined;
+  if (reading !== "waiting") {
     stopScan(state);
   } else if (!state.scan) {
     const timer = setInterval(() => {
@@ -114,7 +136,7 @@ function render(ctx: ExtensionContext, state: State): void {
   if (!ctx.hasUI) return;
   // The terminal understands Pi's theme escapes; RPC clients style their own text.
   const theme = ctx.mode === "tui" ? ctx.ui.theme : undefined;
-  const label = state.show ? formatStatus(state.mode, meter, theme, state.scan?.frame) : undefined;
+  const label = state.show ? formatStatus(state.mode, reading, theme, state.scan?.frame) : undefined;
   if (state.last === label) return;
   state.last = label;
   ctx.ui.setStatus("pi-pace", label);
@@ -127,7 +149,7 @@ function selection({ mode, show }: Pick<State, "mode" | "show">) {
 function details(ctx: ExtensionContext, state: State): string {
   const lines = ["Pace: " + selection(state)];
   const saved = loadDefaults(getAgentDir());
-  if (!saved) lines.push("Default: unavailable (check pace.json)");
+  if ("message" in saved) lines.push("Default: unavailable (check pace.json)");
   else if (saved.mode !== state.mode || saved.show !== state.show) lines.push("Default: " + selection(saved));
   lines.push("Selected: " + (ctx.model ? ctx.model.provider + "/" + ctx.model.id : "none"));
   const sample = state.sample;
@@ -149,7 +171,7 @@ function details(ctx: ExtensionContext, state: State): string {
     "Text span: " + ms(m.firstTextMs === undefined ? undefined : m.textMs) +
       " · text rate: " + (m.textRate === undefined ? "n/a" : "~ " + m.textRate.toFixed(1) + " t/s"),
     "Input: " + (m.input ?? "n/a") + " · Output: " + (m.output ?? "n/a") + " · reasoning: " + (m.reasoning ?? "n/a"),
-    "Rate: " + [`[${m.status}]`, m.rate].filter(Boolean).join(" "),
+    "Rate: " + [`[${m.status}]`, m.rateAt(performance.now())].filter(Boolean).join(" "),
   ].join("\n");
 }
 
@@ -169,17 +191,18 @@ function setDisplay(ctx: ExtensionContext, state: State, show: boolean, persist:
 async function runCommand(args: string, ctx: ExtensionContext, state: State) {
   if (!args.trim()) return ctx.ui.notify(details(ctx, state), "info");
   const parsed = parseAction(args);
-  if (!parsed) return ctx.ui.notify(help, "warning");
+  if (!parsed) return diagnose(ctx, "warning", { message: "invalid arguments", help });
   const { change, persist } = parsed;
   if ("defaultMode" in change && change.defaultMode !== "standard") {
     const decision = eligibility(ctx, change.defaultMode);
-    if ("reason" in decision) return ctx.ui.notify(decision.reason + "; mode unchanged", "warning");
+    if ("reason" in decision) return unavailable(ctx, change.defaultMode, decision.reason, false);
   }
   if (persist) {
     const error = await saveDefault(getAgentDir(), change);
-    if (error) return ctx.ui.notify("No changes: " + error, "error");
+    if (error) return diagnose(ctx, "error", error);
   }
   if ("show" in change) return setDisplay(ctx, state, change.show, persist);
+  state.pendingDefault = undefined;
   state.mode = change.defaultMode;
   render(ctx, state);
   const paid = state.mode !== "standard";
@@ -190,9 +213,15 @@ async function runCommand(args: string, ctx: ExtensionContext, state: State) {
 
 function newState(ctx: ExtensionContext): State {
   const saved = loadDefaults(getAgentDir());
-  if (saved) return saved;
-  if (ctx.hasUI) ctx.ui.notify("Cannot load pace.json. Using Standard with display on. Check the file before saving.", "warning");
-  return { mode: "standard", show: true };
+  if ("message" in saved) {
+    diagnose(ctx, "warning", { ...saved, note: "using standard with the meter enabled" });
+    return { mode: "standard", show: true };
+  }
+  // A host can bind the first model after startup. Never show a paid tier before validation.
+  if (!ctx.model && saved.mode !== "standard") {
+    return { mode: "standard", show: saved.show, pendingDefault: saved.mode };
+  }
+  return saved;
 }
 
 export default function pace(pi: ExtensionAPI): void {
@@ -236,9 +265,10 @@ export default function pace(pi: ExtensionAPI): void {
   pi.on("before_provider_request", ({ payload }, ctx) => {
     const state = stateFor(ctx);
     const decision = validate(ctx, state);
+    const now = performance.now();
     const sample: Sample = {
       requested: state.mode,
-      meter: new Meter(performance.now()),
+      meter: new Meter(now),
       api: ctx.model?.api,
       supersededId: state.sample?.meter.finished ? undefined : state.sample?.responseId,
       model: ctx.model ? ctx.model.provider + "/" + ctx.model.id : "unknown",
@@ -249,12 +279,12 @@ export default function pace(pi: ExtensionAPI): void {
       const result = rewrite(payload, ctx.model.id, decision.tier);
       if ("payload" in result) {
         sample.injected = decision.tier;
-        render(ctx, state);
+        render(ctx, state, now);
         return result.payload;
       }
       sample.skipped = result.reason;
     }
-    render(ctx, state);
+    render(ctx, state, now);
   });
 
   pi.on("provider_stream_event", (event, ctx) => {
@@ -264,6 +294,9 @@ export default function pace(pi: ExtensionAPI): void {
         sample.model !== event.provider + "/" + event.model) return;
     if (event.api === "google-generative-ai" || event.api === "google-vertex") {
       if (!state.show || !ctx.hasUI || sample.ambiguousStream) return;
+      // Filter known conflicts without letting a raw frame bind the new response ID.
+      const id = record(event.data) ? event.data.responseId : undefined;
+      if (typeof id === "string" && id && conflicts(sample, id)) return;
       // Two raw events before consuming the first make pairing ambiguous:
       // responseId identifies the response, not individual chunks.
       if (sample.pending) {
@@ -279,8 +312,9 @@ export default function pace(pi: ExtensionAPI): void {
     if (event.api === "anthropic-messages") {
       if (data.type === "message_start" && record(data.message) && matchesResponse(sample, data.message.id)) {
         sample.reported = anthropicSpeed(data.message.usage);
-      } else if (data.type === "message_delta" && sample.responseId && !sample.supersededId &&
-          matchesResponse(sample, data.id)) {
+      } else if (data.type === "message_delta" && sample.responseId) {
+        // An untagged delta after a retry could still belong to the replaced response.
+        if (data.id == null ? sample.supersededId : data.id !== sample.responseId) return;
         sample.reported = anthropicSpeed(data.usage) ?? sample.reported;
       }
       return;
@@ -305,9 +339,9 @@ export default function pace(pi: ExtensionAPI): void {
     const pending = sample.pending;
     if (pending) sample.pending = undefined;
     const point = pending?.id === delta.partial.responseId ? pending : undefined;
-    if (sample.meter.delta(delta.type, delta.delta, performance.now(), state.show && ctx.hasUI,
-        delta.contentIndex, point)) {
-      render(ctx, state);
+    const now = performance.now();
+    if (sample.meter.delta(delta.type, delta.delta, now, state.show && ctx.hasUI, delta.contentIndex, point)) {
+      render(ctx, state, now);
     }
   });
 
@@ -326,7 +360,8 @@ export default function pace(pi: ExtensionAPI): void {
     if (!sample || sample.api !== message.api || sample.model !== message.provider + "/" + message.model) return;
     if (sample.meter.finished || !matchesResponse(sample, message.responseId)) return;
     sample.pending = undefined;
-    sample.meter.finish(message, performance.now());
-    render(ctx, state);
+    const now = performance.now();
+    sample.meter.finish(message, now);
+    render(ctx, state, now);
   });
 }

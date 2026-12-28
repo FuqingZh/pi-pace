@@ -8,7 +8,7 @@ const actions = {
   show: "Show throughput",
   hide: "Hide throughput",
 };
-export const help = "/pace standard|fast|ultrafast|show|hide [default]";
+export const help = "use `/pace <action> [default]` with " + Object.keys(actions).join(", ");
 
 export function completions(prefix: string) {
   const parts = prefix.trimStart().toLowerCase().split(/\s+/);

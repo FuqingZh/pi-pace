@@ -10,9 +10,12 @@ type Options = {
   extensionPath?: string;
 };
 
-// Run in its own test/benchmark process. Import Pi only after redirecting its home.
+// Pi reads process.env. Never overlap fixtures in the same process.
+let sessionOpen = false;
 export async function openSession({ enabled = true, config, baseline, oauth, warm, extensionPath = entry }: Options = {}) {
+  if (sessionOpen) throw new Error("openSession requires an isolated process or a closed previous session");
   const box = sandbox();
+  sessionOpen = true;
   const { cwd, agentDir } = box;
   const original = { ...process.env };
   function setEnv(env: NodeJS.ProcessEnv) {
@@ -22,6 +25,7 @@ export async function openSession({ enabled = true, config, baseline, oauth, war
   setEnv(box.env);
   const cleanup = () => {
     setEnv(original);
+    sessionOpen = false;
     box.cleanup();
   };
   try {
@@ -56,7 +60,7 @@ export async function openSession({ enabled = true, config, baseline, oauth, war
     const authPath = agentDir + "/test-auth.json";
     if (oauth) {
       const stub = { type: "oauth", access: "offline", refresh: "unused", expires: Date.now() + 3600000 };
-      writeFileSync(authPath, JSON.stringify({ openai: stub }), { mode: 0o600 });
+      writeFileSync(authPath, JSON.stringify({ openai: stub, anthropic: stub }), { mode: 0o600 });
     }
     const runtime = await ModelRuntime.create({ allowModelNetwork: false, authPath });
     if (!oauth) await runtime.setRuntimeApiKey("openai", "sk-offline-test-only");
@@ -74,14 +78,14 @@ export async function openSession({ enabled = true, config, baseline, oauth, war
       resourceLoader: loader, sessionManager: SessionManager.inMemory(cwd),
     });
     const ui = {
-      writes: 0, clears: 0, status: "", notice: "",
+      writes: 0, clears: 0, status: "", notice: "", level: "",
       setStatus(key: string, label?: string) {
         if (key !== "pi-pace") return;
         if (label) ui.writes++;
         else ui.clears++;
         ui.status = label ?? "";
       },
-      notify(message: string) { ui.notice = message; },
+      notify(message: string, type = "info") { ui.notice = message; ui.level = type; },
     };
     const errors: string[] = [];
     await session.bindExtensions({ mode: "rpc", uiContext: ui as unknown as ExtensionUIContext,

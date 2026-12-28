@@ -21,7 +21,7 @@
 | 操作 | [npm](https://www.npmjs.com/package/pi-pace) | [GitHub](https://github.com/FuqingZh/pi-pace) |
 | --- | --- | --- |
 | 安装 | `pi install npm:pi-pace` | `pi install git:github.com/FuqingZh/pi-pace` |
-| 固定版本 | `pi install npm:pi-pace@0.4.0` | `pi install git:github.com/FuqingZh/pi-pace@v0.4.0` |
+| 固定版本 | `pi install npm:pi-pace@0.4.1` | `pi install git:github.com/FuqingZh/pi-pace@v0.4.1` |
 | 临时试用 | `pi -e npm:pi-pace` | `pi -e git:github.com/FuqingZh/pi-pace` |
 | 卸载 | `pi remove npm:pi-pace` | `pi remove git:github.com/FuqingZh/pi-pace` |
 
@@ -66,7 +66,7 @@ Pi 提供扩展 API。无额外运行时依赖、遥测、模型探测或分词�
 | OpenAI | Fast + Ultrafast | `gpt-6-astra`, `gpt-6.1-sol`, `gpt-6.2-astra`, `gpt-6.2-sol` |
 | Anthropic | Fast | `claude-opus-5`, `claude-opus-5-5`, `claude-fable-5-2`, `claude-mythos-5-2` |
 
-直连 OpenAI Responses 时，API Key 请求 `fast`，ChatGPT OAuth 请求 `priority`。旧版 `openai-codex` 只接受 OAuth。直连 Anthropic Messages 请求 `speed: fast`。实际可用性仍取决于账户。代理端点、模型不符、已有 `service_tier` 或 `speed`、实验性 persistent reasoning 等情况不改写请求。
+直连 OpenAI Responses 时，API Key 请求 `fast`，ChatGPT OAuth 请求 `priority`。旧版 `openai-codex` 只接受 OAuth。Pi Pace 仅在使用 Anthropic API Key 直连时请求 `speed: fast`，不对 Claude OAuth 请求加速。实际可用性仍取决于账户。代理端点、模型不符、已有 `service_tier` 或 `speed`、实验性 persistent reasoning 等情况不改写请求。
 
 在同一账户上用 ChatGPT OAuth 和 GPT-6.3 Astra 做了[八次交替测试](https://github.com/FuqingZh/pi-pace/blob/main/docs/fast-mode.md#live-comparison-gpt-63-astra)。按四组配对的中位数，Fast 生成相同正文的速度为 Standard 的 **1.43 倍**，完整响应耗时缩短 **20.8%**。八次回执均为 `default`。这是一次没有推理 token 的短文本复述测试，不能据此推断其他任务的提速或计费倍率。
 
@@ -103,6 +103,8 @@ Pi CLI 输入 `/pace fast d` 后按 Tab 补全；Pi Web 可直接输入完整命
 
 `defaultMode` 可选 `standard`、`fast` 或 `ultrafast`。有未知字段或值不合法时，整份配置不生效，启动时使用 Standard 并显示测速。请修正文件，或将内容改为 `{}` 后执行 `/reload`。扩展不会覆盖无效配置或替换符号链接。保存失败不改变当前选择。
 
+如提示正在保存，请稍后重试。如提示 `pace.json.tmp` 可能是残留锁，先确认没有任何 CLI 或 Web 会话正在保存设置，再删除提示中的 `.tmp` 文件并重试。不要删除 `pace.json`。
+
 ## 开发
 
 ```sh
@@ -113,6 +115,6 @@ npm run check:pack
 node benchmarks/usage.ts
 ```
 
-SDK 测试使用临时 Agent 目录、虚拟凭据和模拟响应。发布遵循 [SemVer](https://semver.org/lang/zh-CN/)，Git 标签以 `v` 开头（如 `v0.4.0`）。
+SDK 测试使用临时 Agent 目录、虚拟凭据和模拟响应。发布遵循 [SemVer](https://semver.org/lang/zh-CN/)，Git 标签以 `v` 开头（如 `v0.4.1`）。
 
 工程文档（英文）：[维护和发布](https://github.com/FuqingZh/pi-pace/blob/main/docs/maintenance.md) · [档位回执与实测](https://github.com/FuqingZh/pi-pace/blob/main/docs/fast-mode.md) · [估算精度](https://github.com/FuqingZh/pi-pace/blob/main/docs/estimation.md) · [扩展开销](https://github.com/FuqingZh/pi-pace/blob/main/docs/benchmarks.md) · [设计决策](https://github.com/FuqingZh/pi-pace/tree/main/docs/adr)

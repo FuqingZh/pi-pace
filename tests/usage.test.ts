@@ -121,14 +121,26 @@ test("SDK: a stale initial count and terminal backfill cannot displace tool or t
   await google(910);
   await session.extensionRunner.emitBeforeProviderRequest({ model });
   activeId = "two";
+  const raw = (id: string, output: number) => session.extensionRunner.emit({
+    type: "provider_stream_event", provider: "google", api: "google-generative-ai",
+    model, data: chunk(output, id),
+  });
+  await raw("one", 915); // Superseded response, before the new ID is bound.
   await google(920);
   assert.equal(ui.status, "•·· t/s");
+  await raw("foreign", 1000);
+  await google(930);
+  assert.equal(ui.status, "20.0 t/s");
+  now += 500;
+  await raw("two", 940);
+  await raw("one", 999); // Must not evict a valid pending count.
+  await delta("text_delta", 1020);
+  assert.equal(ui.status, "20.0 t/s");
   // Two callbacks are queued before the next normalized delta. Neither
   // snapshot can be paired by responseId alone.
-  await session.extensionRunner.emit({ type: "provider_stream_event", provider: "google",
-    api: "google-generative-ai", model, data: chunk(925, activeId) });
-  await google(930);
-  await google(940);
+  await raw(activeId, 945);
+  await google(950);
+  await google(960);
   assert.equal(ui.status, "~ 28.0 t/s");
   await session.extensionRunner.emit({ type: "agent_end", messages: [] });
   assert.deepEqual(errors, []);

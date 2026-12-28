@@ -6,6 +6,10 @@ CI checks the minimum SDK (0.99.0), the lockfile version (1.11.0), 1.12.0 and la
 
 Pi 0.99.0 introduced [`provider_stream_event`](https://github.com/earendil-works/pi/pull/9901). On the preceding release, 0.87.1, the meter could run but the extension could not read a tier from a replayed OpenAI response. The Pi Web requirement refers to its embedded SDK, not the web app's version or browser UI support.
 
+The SDK fixture in `tests/session.ts` redirects `process.env` for its lifetime. Close it before opening another fixture in the same process. Use separate processes for tests that need concurrent sessions.
+
+A runner exposes no request ID shared by every hook. Pi Pace tracks one active request per session. Overlapping requests in one runner can supersede each other, and events without an ID cannot always be attributed. For Google, an ID identifies a response, not a chunk. If another raw frame arrives before a pending count is consumed, use estimates for the rest of the stream rather than guess the pairing. Frames known to belong to a different response do not invalidate a pending count.
+
 ## Model review
 
 `npm run check:models` compares Pi's bundled OpenAI and Anthropic models, the `experimental.modes` entries from [models.dev](https://models.dev/api.json), and the local capability list. The scheduled job uses the latest SDK and reports additions and removals relative to [the reviewed differences](../scripts/reviewed-models.txt). A changed list fails the job for manual review. No model is called, and the extension never fetches this catalog.

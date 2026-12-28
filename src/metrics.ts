@@ -52,10 +52,6 @@ export class Meter {
     return this.phase === "done" || this.phase === "aborted" || this.phase === "error";
   }
 
-  get waitingForSample(): boolean {
-    return !this.finished && this.live === undefined && this.usage?.at(performance.now()) === undefined;
-  }
-
   resetWindow(): void {
     this.usage = undefined;
     this.sampleAt = undefined;
@@ -135,16 +131,16 @@ export class Meter {
     return this.phase === "text" ? "streaming" : this.phase;
   }
 
-  get reading() {
-    const measured = this.average ?? this.usage?.at(performance.now());
+  readingAt(now: number) {
+    const measured = this.average ?? this.usage?.at(now);
     const rate = measured ?? this.live;
-    if (rate === undefined) return undefined;
-    return { value: rate.toFixed(1), estimated: measured === undefined };
+    if (rate === undefined) return this.finished ? undefined : "waiting" as const;
+    return { value: rate.toFixed(1), estimated: measured === undefined, finished: this.finished };
   }
 
-  get rate(): string | undefined {
-    const reading = this.reading;
-    if (!reading) return undefined;
+  rateAt(now: number): string | undefined {
+    const reading = this.readingAt(now);
+    if (!reading || reading === "waiting") return undefined;
     return `${reading.estimated ? "~" : ""}${reading.value} t/s`;
   }
 }

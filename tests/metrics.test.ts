@@ -30,9 +30,9 @@ test("exclude initial burst; use elapsed interval and EMA, not event count", () 
   m.delta("text_delta", "abcd", 599);
   assert.equal(m.live, undefined);
   m.delta("text_delta", "abcd", 600);
-  assert.equal(m.rate, "~4.5 t/s");
+  assert.equal(m.rateAt(600), "~4.5 t/s");
   m.delta("text_delta", "中文", 1600);
-  assert.equal(m.rate, "~3.4 t/s");
+  assert.equal(m.rateAt(1600), "~3.4 t/s");
   assert.ok(textUnits("中文") > textUnits("ab"));
 });
 
@@ -45,45 +45,45 @@ test("separate first delta, visible text and final all-output average", () => {
   assert.equal(m.firstDeltaMs, 800);
   assert.equal(m.firstTextMs, 4000);
   m.finish({ stopReason: "stop", durationMs: 10200, usage: { output: 1380, reasoning: 480 } }, 20000);
-  assert.equal(m.rate, "135.3 t/s");
+  assert.equal(m.rateAt(20000), "135.3 t/s");
   assert.equal(m.reasoning, 480);
   assert.equal(m.localDuration, false);
   m.delta("text_delta", "late", 22000);
-  assert.equal(m.rate, "135.3 t/s");
+  assert.equal(m.rateAt(22000), "135.3 t/s");
 });
 
 test("tool parameters use A without counting the first chunk, text or execution time", () => {
   const m = new Meter(0);
   m.delta("toolcall_delta", "x".repeat(1000), 100, true, 1);
   m.delta("toolcall_delta", "中文", 600, true, 1);
-  assert.equal(m.rate, "~2.6 t/s");
+  assert.equal(m.rateAt(600), "~2.6 t/s");
   assert.equal(m.firstTextMs, undefined);
   m.delta("toolcall_delta", "next tool", 650, true, 2);
-  assert.equal(m.rate, undefined);
+  assert.equal(m.rateAt(650), undefined);
   m.delta("toolcall_delta", "abcd", 1150, true, 2);
-  assert.equal(m.rate, "~2.2 t/s");
+  assert.equal(m.rateAt(1150), "~2.2 t/s");
   m.delta("text_delta", "first", 1300);
-  assert.equal(m.rate, undefined);
+  assert.equal(m.rateAt(1300), undefined);
   assert.equal(m.firstTextMs, 1300);
   m.finish({ stopReason: "toolUse", usage: { output: 5 }, durationMs: 2000 }, 6000);
-  assert.equal(m.rate, "2.5 t/s");
+  assert.equal(m.rateAt(6000), "2.5 t/s");
 });
 
 test("final usage wins, including a correction below the intermediate count", () => {
   const m = new Meter(0);
   m.delta("text_delta", "x", 500, true, 0, { id: "a", output: 80, at: 500 });
   m.finish({ stopReason: "toolUse", usage: { output: 5 } }, 1000);
-  assert.equal(m.rate, "5.0 t/s");
+  assert.equal(m.rateAt(1000), "5.0 t/s");
   assert.ok(m.localDuration);
 });
 
-test("a valid raw interval need not wait for a delayed first UI chunk", t => {
+test("a valid raw interval need not wait for a delayed first UI chunk", () => {
   const m = new Meter(0);
-  t.mock.method(performance, "now", () => 1100);
   m.delta("text_delta", "a", 800, true, 0, { id: "a", output: 10, at: 500 });
   assert.ok(m.delta("text_delta", "b", 1100, true, 0, { id: "a", output: 20, at: 1000 }));
-  assert.equal(m.waitingForSample, false);
-  assert.equal(m.rate, "20.0 t/s");
+  assert.equal(m.rateAt(1100), "20.0 t/s");
+  assert.equal(m.rateAt(2000), "20.0 t/s");
+  assert.equal(m.readingAt(2001), "waiting");
 });
 
 test("no estimate for reasoning, hidden display or a single tool chunk", () => {
@@ -101,7 +101,7 @@ test("no estimate for reasoning, hidden display or a single tool chunk", () => {
   m.delta("toolcall_delta", "{}", 3800);
   assert.equal(m.live, undefined);
   m.finish({ stopReason: "toolUse", durationMs: 4000, usage: { output: 20 } }, 14000);
-  assert.equal(m.rate, "5.0 t/s");
+  assert.equal(m.rateAt(14000), "5.0 t/s");
 });
 
 test("only final response counts can become averages", () => {
@@ -112,7 +112,7 @@ test("only final response counts can become averages", () => {
     m.finish({ stopReason, usage: { output: 80 } }, 1000);
     assert.ok(m.finished);
     assert.equal(m.output, stopReason === "length" ? 80 : undefined);
-    assert.equal(m.rate, stopReason === "length" ? "80.0 t/s" : undefined);
+    assert.equal(m.rateAt(1000), stopReason === "length" ? "80.0 t/s" : undefined);
   }
 });
 

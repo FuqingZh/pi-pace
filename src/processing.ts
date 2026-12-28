@@ -10,32 +10,31 @@ export function record(value: unknown): value is Record<string, unknown> {
 
 export function decide(mode: Mode, model: Model | undefined, oauth: boolean | undefined): Decision {
   if (mode === "standard") return { reason: "standard" };
-  if (!model) return { reason: "No model selected" };
+  if (!model) return { reason: "no model selected" };
   const { provider, api, id } = model;
   const url = model.baseUrl?.replace(/\/$/, "");
   const capability = capabilities.get(id);
-  if (!capability) return { reason: "Model not on the speed allowlist" };
-  if (oauth === undefined) return { reason: "Authentication could not be verified" };
-
-  if (id.startsWith("claude-")) {
-    if (mode !== "fast" || provider !== "anthropic" || api !== "anthropic-messages" ||
-        url !== "https://api.anthropic.com") {
-      return { reason: "Claude Fast requires the direct Anthropic Messages API" };
-    }
-    return { tier: "anthropic-fast" };
-  }
+  if (!capability) return { reason: "model not on the acceleration allowlist" };
+  if (oauth === undefined) return { reason: "authentication could not be verified" };
 
   const direct = provider === "openai" && api === "openai-responses" &&
     url === "https://api.openai.com/v1";
   if (mode === "ultrafast") {
-    if (!direct || oauth || capability !== "ultrafast") {
-      return { reason: "Ultrafast requires an eligible model and direct OpenAI API key" };
+    if (capability !== "ultrafast" || !direct || oauth) {
+      return { reason: "ultrafast requires an eligible model and a direct OpenAI API key" };
     }
     return { tier: "ultrafast" };
   }
+  if (id.startsWith("claude-")) {
+    if (provider !== "anthropic" || api !== "anthropic-messages" || url !== "https://api.anthropic.com") {
+      return { reason: "fast requires the direct Anthropic Messages API" };
+    }
+    if (oauth) return { reason: "fast requires an Anthropic API key" };
+    return { tier: "anthropic-fast" };
+  }
   const codex = provider === "openai-codex" && api === "openai-codex-responses" &&
     url === "https://chatgpt.com/backend-api" && oauth;
-  if (!direct && !codex) return { reason: "Unsupported OpenAI route or authentication" };
+  if (!direct && !codex) return { reason: "unsupported OpenAI route or authentication" };
   return { tier: oauth ? "priority" : "fast" };
 }
 

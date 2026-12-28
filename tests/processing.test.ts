@@ -48,6 +48,8 @@ test("Claude preserves other betas and refuses malformed inputs", () => {
   const claude = { provider: "anthropic", api: "anthropic-messages", id: "claude-opus-5",
     baseUrl: "https://api.anthropic.com" };
   assert.deepEqual(decide("fast", claude, false), { tier: "anthropic-fast" });
+  assert.ok("reason" in decide("fast", claude, true));
+  assert.ok("reason" in decide("fast", claude, undefined));
   const p = { model: claude.id, betas: Object.freeze(["original"]) };
   const expected = { model: claude.id, speed: "fast", betas: ["original", "fast-mode-2026-02-01"] };
   for (const betas of [p.betas, expected.betas]) {
